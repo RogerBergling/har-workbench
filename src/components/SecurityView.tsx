@@ -42,10 +42,14 @@ export function SecurityView({
   analysis,
   onOpenEntry,
   onExport,
+  revealSensitive,
+  onRevealSensitiveChange,
 }: {
   analysis: Analysis
   onOpenEntry: (id: number) => void
   onExport: () => void
+  revealSensitive: boolean
+  onRevealSensitiveChange: (value: boolean) => void
 }): React.ReactElement {
   const security = analysis.security
   const secrets = security.secrets
@@ -65,22 +69,38 @@ export function SecurityView({
           <p>Secrets, transport, cookie hygiene, response headers and browser-visible exposure.</p>
         </div>
         <div className="view-title-meta">
+          <button
+            type="button"
+            className={`button button-sm ${revealSensitive ? 'reveal-toggle reveal-toggle-active' : 'button-quiet'}`}
+            onClick={() => onRevealSensitiveChange(!revealSensitive)}
+            aria-pressed={revealSensitive}
+          >
+            <Icon name={revealSensitive ? 'eyeOff' : 'eye'} size={15} />
+            {revealSensitive ? 'Mask secrets' : 'Reveal secrets'}
+          </button>
           <button type="button" className="button button-primary" onClick={onExport}>
             <Icon name="shield" size={16} /> Redact &amp; export
           </button>
         </div>
       </div>
 
-      <div className="security-banner">
-        <span className="security-banner-icon"><Icon name="lock" size={20} /></span>
+      <div className={`security-banner ${revealSensitive ? 'security-banner-revealed' : ''}`}>
+        <span className="security-banner-icon">
+          <Icon name={revealSensitive ? 'eye' : 'lock'} size={20} />
+        </span>
         <div>
-          <strong>This file is processed entirely in your browser.</strong>
+          <strong>
+            {revealSensitive
+              ? 'Sensitive values are unmasked in this tab.'
+              : 'This file is processed entirely in your browser.'}
+          </strong>
           <p>
-            No capture data, secret or URL leaves this tab. Network access is blocked by the production
-            CSP. Treat the HAR itself as a credential: exporting or sharing it is a separate, deliberate action.
+            {revealSensitive
+              ? 'Headers, cookies, tokens, PII and body previews are visible. Do not screen-share, screenshot or export this state. Redacted reports and HAR exports remain redacted.'
+              : 'No capture data, secret or URL leaves this tab. Network access is blocked by the production CSP. Use “Reveal secrets” to unmask every value in this tab; reload returns to protected mode.'}
           </p>
         </div>
-        <Badge tone="accent">offline</Badge>
+        <Badge tone={revealSensitive ? 'bad' : 'accent'}>{revealSensitive ? 'unmasked' : 'offline'}</Badge>
       </div>
 
       <div className="security-top-grid">
@@ -108,7 +128,11 @@ export function SecurityView({
         </Card>
 
         <Card>
-          <SectionHeading title="Sensitive data inventory" subtitle="Masked detections only. Values stay in the request detail." icon="eyeOff" />
+          <SectionHeading
+            title="Sensitive data inventory"
+            subtitle={revealSensitive ? 'Raw values are visible in this session.' : 'Masked detections only. Use Reveal secrets to inspect raw values.'}
+            icon={revealSensitive ? 'eye' : 'eyeOff'}
+          />
           <div className="security-metrics">
             <Metric label="Auth headers" value={formatNumber(secrets.kindCounts['authorization-header']?.count ?? 0)} sub="Authorization / Proxy-Authorization" icon="lock" tone={secrets.severityCounts.critical > 0 ? 'bad' : 'default'} />
             <Metric label="Tokens / keys" value={formatNumber((secrets.kindCounts['jwt']?.count ?? 0) + (secrets.kindCounts['github-token']?.count ?? 0) + (secrets.kindCounts['aws-access-key']?.count ?? 0) + (secrets.kindCounts['private-key']?.count ?? 0) + (secrets.kindCounts['stripe-key']?.count ?? 0) + (secrets.kindCounts['google-api-key']?.count ?? 0) + (secrets.kindCounts['slack-token']?.count ?? 0))} sub={`${expiredJwts.length} expired JWT samples`} icon="code" tone={criticalKinds.length > 0 ? 'bad' : 'default'} />
@@ -232,7 +256,11 @@ export function SecurityView({
       <Card>
         <SectionHeading
           title="Credential and secret detections"
-          subtitle="Sample findings are masked. Open a request to inspect the raw value locally."
+          subtitle={
+            revealSensitive
+              ? 'Raw values are shown in this tab only. They are never included in safe reports or redacted HAR exports.'
+              : 'Values are masked by default. Use the Reveal secrets control to inspect raw values locally.'
+          }
           icon="code"
           actions={<Badge tone={secrets.severityCounts.critical > 0 ? 'bad' : 'neutral'}>{secrets.total} detections</Badge>}
         />
@@ -261,7 +289,9 @@ export function SecurityView({
                         title="Open the affected request"
                       >
                         <span>{LOCATION_LABELS[finding.location] ?? finding.location} · {finding.field}</span>
-                        <code>{finding.maskedValue}</code>
+                        <code className={revealSensitive ? 'secret-raw' : ''} title={revealSensitive ? finding.rawValue : finding.maskedValue}>
+                          {revealSensitive ? finding.rawValue : finding.maskedValue}
+                        </code>
                       </button>
                     ))}
                 </div>
@@ -282,7 +312,11 @@ export function SecurityView({
 
       <div className="security-two-col">
         <Card>
-          <SectionHeading title="Sample findings" subtitle="Maximum 30 masked samples, sorted by discovery." icon="list" />
+          <SectionHeading
+            title="Sample findings"
+            subtitle={revealSensitive ? 'Maximum 30 raw samples, sorted by discovery.' : 'Maximum 30 masked samples, sorted by discovery.'}
+            icon="list"
+          />
           {sampleFindings.length === 0 ? (
             <p className="muted">No samples.</p>
           ) : (
@@ -293,7 +327,7 @@ export function SecurityView({
                     <th>Severity</th>
                     <th>Finding</th>
                     <th>Where</th>
-                    <th>Masked value</th>
+                    <th>{revealSensitive ? 'Value (raw)' : 'Masked value'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -307,7 +341,11 @@ export function SecurityView({
                         <small className="table-sub">{finding.hint ?? ''}</small>
                       </td>
                       <td className="mono small">{LOCATION_LABELS[finding.location] ?? finding.location} · {finding.field}</td>
-                      <td><code>{finding.maskedValue}</code></td>
+                      <td>
+                        <code className={revealSensitive ? 'secret-raw' : ''}>
+                          {revealSensitive ? finding.rawValue : finding.maskedValue}
+                        </code>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,6 +1,20 @@
 /* Responsive layout rules live with their components in views.css. This file
    keeps cross-cutting adaptations and print behavior in one place. */
 
+@media (max-width: 760px) {
+  .reveal-banner {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.8rem;
+    border-radius: 0 0 10px 10px;
+    font-size: 0.7rem;
+  }
+
+  .reveal-banner .text-button {
+    margin-left: 0;
+  }
+}
+
 @media (max-width: 360px) {
   .app-tabs button {
     padding: 0.5rem 0.4rem;

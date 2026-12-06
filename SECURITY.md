@@ -46,6 +46,15 @@ unless you prefer otherwise.
 - Object URLs used for downloads are revoked after use.
 - URLs and headers in reports are sanitized; query values are removed.
 
+### Revealing secrets in the UI
+
+Aggregate views are masked by default. The global **Reveal secrets** control
+unmasks JWTs, cookies, authorization headers, query values, PII, body previews
+and the sensitive-detection lists for the current tab only. The state is held in
+React memory, resets on reload, is not written to storage, and does not alter
+redaction settings for HAR/report exports. The UI shows a persistent warning
+while unmasked. Do not screen-share or capture the unmasked state.
+
 ### Input limits
 
 - 256 MiB maximum file size.

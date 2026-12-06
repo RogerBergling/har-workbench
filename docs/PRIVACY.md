@@ -27,6 +27,14 @@ the application.
   app; the destination may log the request.
 - Development mode uses Vite's local HMR WebSocket. Production does not.
 
+## Revealing secrets in the UI
+
+Values are masked by default. The global **Reveal secrets** control unmasks raw
+JWTs, cookies, headers, query values, PII and body previews in the current tab.
+It is an explicit, in-memory action: it resets on reload, is not stored, and does
+not change the redacted HAR/report exporters. Do not screen-share or screenshot
+the unmasked state.
+
 ## Exports
 
 - **Reports** (JSON/Markdown/CSV) intentionally omit headers, bodies and query

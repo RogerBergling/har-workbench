@@ -34,6 +34,7 @@ export default function App(): React.ReactElement {
   const [selectedEntryId, setSelectedEntryId] = useState<number | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [focusSignal, setFocusSignal] = useState(0)
+  const [revealSensitive, setRevealSensitive] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const previousDocument = useRef<string | null>(null)
 
@@ -58,6 +59,7 @@ export default function App(): React.ReactElement {
     setTab('overview')
     setSelectedEntryId(null)
     setExportOpen(false)
+    setRevealSensitive(false)
   }, [state])
 
   useEffect(() => {
@@ -144,6 +146,22 @@ export default function App(): React.ReactElement {
               </button>
             ) : null}
             {document ? (
+              <button
+                type="button"
+                className={`button button-sm reveal-toggle ${revealSensitive ? 'reveal-toggle-active' : 'button-quiet'}`}
+                onClick={() => setRevealSensitive((value) => !value)}
+                aria-pressed={revealSensitive}
+                title={
+                  revealSensitive
+                    ? 'Mask sensitive values again'
+                    : 'Unmask secrets, cookies, query values and body previews in this tab'
+                }
+              >
+                <Icon name={revealSensitive ? 'eyeOff' : 'eye'} size={15} />
+                <span className="header-button-label">{revealSensitive ? 'Mask secrets' : 'Reveal secrets'}</span>
+              </button>
+            ) : null}
+            {document ? (
               <button type="button" className="button button-secondary button-sm" onClick={() => setExportOpen(true)}>
                 <Icon name="download" size={15} /> <span className="header-button-label">Safe export</span>
               </button>
@@ -205,6 +223,17 @@ export default function App(): React.ReactElement {
         }}
       />
 
+      {document && revealSensitive ? (
+        <div className="reveal-banner" role="alert">
+          <Icon name="alert" size={15} />
+          <strong>Sensitive values are unmasked in this tab.</strong>
+          <span>Headers, cookies, tokens, PII and body previews are visible. Do not screen-share or include this view in screenshots. Reload to return to masked mode.</span>
+          <button type="button" className="text-button" onClick={() => setRevealSensitive(false)}>
+            Mask again
+          </button>
+        </div>
+      ) : null}
+
       <div id="main-content" className="app-main">
         {!document || !analysis ? (
           <LoadScreen state={state} onFile={loadFile} onDemo={openDemo} onReset={reset} />
@@ -237,6 +266,8 @@ export default function App(): React.ReactElement {
                 analysis={analysis}
                 onOpenEntry={setSelectedEntryId}
                 onExport={() => setExportOpen(true)}
+                revealSensitive={revealSensitive}
+                onRevealSensitiveChange={setRevealSensitive}
               />
             ) : null}
             {tab === 'statistics' ? (
@@ -260,6 +291,8 @@ export default function App(): React.ReactElement {
           entry={selectedEntry}
           analysis={analysis}
           onClose={closeDetail}
+          revealSensitive={revealSensitive}
+          onRevealSensitiveChange={setRevealSensitive}
         />
       ) : null}
       {document && analysis ? (

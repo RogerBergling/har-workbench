@@ -45,6 +45,11 @@ export function formatDuration(ms: number | null | undefined): string {
   if (ms < 1) return '<1 ms'
   if (ms < 1000) return `${Math.round(ms)} ms`
   if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`
+  if (ms >= 86_400_000) {
+    const days = Math.floor(ms / 86_400_000)
+    const hours = Math.floor((ms % 86_400_000) / 3_600_000)
+    return `${days}d ${hours}h`
+  }
   const minutes = Math.floor(ms / 60_000)
   const seconds = Math.round((ms % 60_000) / 1000)
   return `${minutes}m ${seconds}s`

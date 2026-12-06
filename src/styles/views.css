@@ -999,6 +999,23 @@
     var(--panel);
 }
 
+.security-banner-revealed {
+  border-color: rgba(251, 113, 133, 0.35);
+  background:
+    linear-gradient(110deg, var(--bad-soft), transparent 70%),
+    var(--panel);
+}
+
+.security-banner-revealed .security-banner-icon {
+  border-color: rgba(251, 113, 133, 0.35);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.security-banner-revealed strong {
+  color: var(--bad);
+}
+
 .security-banner-icon {
   display: inline-flex;
   align-items: center;
@@ -1218,6 +1235,40 @@
 
 .secret-sample:hover code {
   color: var(--accent);
+}
+
+.secret-raw {
+  display: inline-block;
+  max-width: 100%;
+  overflow: visible;
+  font-size: 0.64rem;
+  text-overflow: clip;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  color: var(--bad);
+}
+
+.secret-sample .secret-raw {
+  color: var(--bad);
+  font-size: 0.61rem;
+  white-space: pre-wrap;
+}
+
+.jwt-raw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.secret-raw-block {
+  max-height: none;
+  color: var(--bad);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  white-space: pre-wrap;
 }
 
 .hardening-list {
@@ -1815,6 +1866,15 @@ a.drawer-url:hover {
   font-size: 0.65rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.secret-sample-row code.secret-raw {
+  overflow: visible;
+  color: var(--bad);
+  text-overflow: clip;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 /* Export dialog ------------------------------------------------------------ */

@@ -198,9 +198,16 @@ function JwtPanel({
                 {jwt.expiresAt !== null ? <span className="muted small">exp {formatEpochSeconds(jwt.expiresAt / 1000)} ({formatRelativeExpiry(jwt.expiresAt)})</span> : null}
               </div>
               {reveal ? (
-                <pre className="code-preview small-code">{JSON.stringify({ header: jwt.header, payload: jwt.payload }, null, 2)}</pre>
+                <>
+                  <div className="jwt-raw-head">
+                    <span className="muted small">Raw token</span>
+                    <CopyButton text={token} label="Copy raw JWT" compact />
+                  </div>
+                  <pre className="code-preview small-code secret-raw-block">{token}</pre>
+                  <pre className="code-preview small-code">{JSON.stringify({ header: jwt.header, payload: jwt.payload }, null, 2)}</pre>
+                </>
               ) : (
-                <p className="muted small">Reveal secrets to inspect decoded claims. The raw token is never shown here.</p>
+                <p className="muted small">Reveal secrets to inspect the raw token and decoded claims. Masked mode never puts the raw token in the DOM.</p>
               )}
             </div>
           )
@@ -214,13 +221,17 @@ export function RequestDetail({
   entry,
   analysis,
   onClose,
+  revealSensitive,
+  onRevealSensitiveChange,
 }: {
   entry: NormalizedEntry | null
   analysis: Analysis
   onClose: () => void
+  revealSensitive: boolean
+  onRevealSensitiveChange: (value: boolean) => void
 }): React.ReactElement | null {
   const [tab, setTab] = useState<DetailTab>('summary')
-  const [reveal, setReveal] = useState(false)
+  const reveal = revealSensitive
   const [pretty, setPretty] = useState(true)
   const closeRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -384,9 +395,10 @@ export function RequestDetail({
           <div className="drawer-actions">
             <button
               type="button"
-              className={`button button-quiet button-sm ${reveal ? 'is-active' : ''}`}
-              onClick={() => setReveal((value) => !value)}
-              title="Reveal sensitive values in this drawer only"
+              className={`button button-sm ${reveal ? 'reveal-toggle-active' : 'button-quiet'}`}
+              onClick={() => onRevealSensitiveChange(!reveal)}
+              aria-pressed={reveal}
+              title="Unmask sensitive values in this tab only. Resets on reload."
             >
               <Icon name={reveal ? 'eyeOff' : 'eye'} size={15} /> {reveal ? 'Mask secrets' : 'Reveal secrets'}
             </button>
@@ -749,7 +761,9 @@ export function RequestDetail({
                       <div className="secret-sample-row" key={finding.id}>
                         <SeverityBadge severity={finding.severity} />
                         <span>{finding.label}</span>
-                        <code>{finding.maskedValue}</code>
+                        <code className={reveal ? 'secret-raw' : ''} title={reveal ? finding.rawValue : finding.maskedValue}>
+                          {reveal ? finding.rawValue : finding.maskedValue}
+                        </code>
                       </div>
                     ))}
                   </div>

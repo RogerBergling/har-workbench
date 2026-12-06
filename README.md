@@ -33,7 +33,9 @@ HAR Workbench is opinionated:
 - **Statistics are first-class.** Percentiles, phase timing, cache/compression,
   distributions, domains, pages and raw sizes are all exposed.
 - **Sharing is a deliberate, redacted action.** Reports omit headers, bodies and
-  query values; HAR export can strip auth, cookies, bodies, PII and IPs.
+  query values; HAR export can strip auth, cookies, bodies, PII and IPs. A
+  session-only **Reveal secrets** toggle unmasks every raw value in the UI when
+  you need to inspect it; it never alters export redaction and resets on reload.
 
 ## Feature map
 

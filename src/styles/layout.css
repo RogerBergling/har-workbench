@@ -115,6 +115,59 @@
   margin-left: 0.15rem;
 }
 
+.reveal-toggle {
+  border-color: var(--border);
+  background: var(--panel-strong);
+  color: var(--text-dim);
+}
+
+.reveal-toggle-active {
+  border-color: rgba(251, 113, 133, 0.45);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.reveal-toggle-active:hover {
+  background: rgba(251, 113, 133, 0.2);
+  color: var(--bad);
+}
+
+.reveal-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0.55rem 1.4rem;
+  border: 1px solid rgba(251, 113, 133, 0.3);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--bad-soft);
+  color: var(--text-dim);
+  font-size: 0.76rem;
+}
+
+.reveal-banner svg {
+  flex: 0 0 auto;
+  color: var(--bad);
+}
+
+.reveal-banner strong {
+  color: var(--bad);
+}
+
+.reveal-banner span {
+  min-width: 0;
+}
+
+.reveal-banner .text-button {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--bad);
+  white-space: nowrap;
+}
+
 .app-tabs {
   display: flex;
   gap: 0.15rem;

@@ -32,6 +32,8 @@ export interface SecretFinding {
   entryId: number
   location: SecretLocation
   field: string
+  /** Raw value stays in memory for explicit local reveal; never serialized in reports. */
+  rawValue: string
   maskedValue: string
   hint: string | null
   jwt: JwtMeta | null
@@ -199,6 +201,7 @@ function addFinding(ctx: SecretsResult, seen: Set<string>, options: AddOptions):
     entryId: options.entry.id,
     location: options.location,
     field: options.field,
+    rawValue: raw,
     maskedValue: maskValue(raw, options.kind),
     hint: options.hint ?? null,
     jwt: options.jwt ?? null,

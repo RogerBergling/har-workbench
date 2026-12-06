@@ -37,8 +37,11 @@ describe('safe exports', () => {
 
   it('keeps headers, bodies and query values out of reports', async () => {
     const { document, analysis } = await fixture()
+    const analysisJson = buildAnalysisJson(document, analysis)
+    expect(analysisJson).not.toContain('"rawValue"')
+    expect(analysisJson).not.toContain('"maskedValue"')
     for (const report of [
-      buildAnalysisJson(document, analysis),
+      analysisJson,
       buildMarkdownReport(document, analysis),
       buildRequestsCsv(document.entries),
     ]) {

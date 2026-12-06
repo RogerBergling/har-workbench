@@ -51,6 +51,8 @@ describe('scanSecrets', () => {
     expect(result.pii.cards).toBe(1)
     expect(result.severityCounts.critical).toBeGreaterThan(0)
     expect(result.findings.some((finding) => finding.jwt?.expired === true)).toBe(true)
+    expect(result.findings.some((finding) => finding.rawValue === expiredJwt)).toBe(true)
+    expect(result.findings.some((finding) => finding.rawValue === 'jane.doe@example.com')).toBe(true)
     for (const finding of result.findings) {
       expect(finding.maskedValue).not.toContain('hunter2')
       expect(finding.maskedValue).not.toContain(expiredJwt)
