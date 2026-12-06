@@ -17,7 +17,7 @@ import type {
   TimingBreakdown,
   WebSocketMessage,
 } from './types'
-import { MAX_ENTRIES, MAX_FILE_BYTES } from './types'
+import { MAX_ENTRIES, MAX_FILE_BYTES, STREAMING_THRESHOLD_BYTES } from './types'
 import { bodyKindFromMime } from '../content'
 import {
   getContentType,
@@ -54,6 +54,7 @@ export interface ParseInput {
   name: string
   size: number
   text(): Promise<string>
+  stream?(): ReadableStream<Uint8Array>
 }
 
 type UnknownRecord = Record<string, unknown>
@@ -579,10 +580,520 @@ function byStart(a: NormalizedEntry, b: NormalizedEntry): number {
   return (a.startedAtMs ?? Number.MAX_SAFE_INTEGER) - (b.startedAtMs ?? Number.MAX_SAFE_INTEGER)
 }
 
+interface FinalizeInput {
+  fileName: string
+  fileSize: number
+  logVersion: string
+  creatorName: string
+  creatorVersion: string
+  browser: string | null
+  pages: NormalizedPage[]
+  entries: NormalizedEntry[]
+  warnings: ParseWarning[]
+}
+
+function finalizeDocument(input: FinalizeInput): HarDocument {
+  const { pages, entries } = input
+  for (const page of pages) {
+    const pageEntries = entries.filter((entry) => entry.pageRef === page.id).sort(byStart)
+    const documentEntry = pageEntries.length > 0 ? findDocument(pageEntries) : null
+    page.primaryOrigin = documentEntry?.origin || null
+    page.primaryDomain = documentEntry?.host ? registrableDomain(documentEntry.host) : null
+  }
+  const globalDocument = findDocument([...entries].sort(byStart))
+  const primaryOrigin = globalDocument?.origin || null
+  const primaryDomain = globalDocument?.host
+    ? registrableDomain(globalDocument.host)
+    : null
+  const pageDomains = new Map(pages.map((page) => [page.id, page.primaryDomain]))
+
+  for (const entry of entries) {
+    const entryPrimary = (entry.pageRef ? pageDomains.get(entry.pageRef) : null) ?? primaryDomain
+    entry.primaryDomain = entryPrimary
+    entry.thirdParty =
+      entry.host.length > 0 && entryPrimary !== null && !isSameSite(entry.host, entryPrimary)
+  }
+
+  return {
+    fileName: input.fileName,
+    fileSize: input.fileSize,
+    importedAt: new Date().toISOString(),
+    logVersion: input.logVersion,
+    creator: { name: input.creatorName, version: input.creatorVersion },
+    browser: input.browser,
+    primaryOrigin,
+    primaryDomain,
+    pages,
+    entries,
+    warnings: input.warnings,
+  }
+}
+
+function extractJsonValue(text: string, key: string): unknown {
+  let inString = false
+  let escape = false
+  let index = 0
+  while (index < text.length) {
+    const char = text[index]
+    if (inString) {
+      if (escape) escape = false
+      else if (char === '\\') escape = true
+      else if (char === '"') inString = false
+      index += 1
+      continue
+    }
+    if (char !== '"') {
+      index += 1
+      continue
+    }
+    const start = index + 1
+    let cursor = start
+    let localEscape = false
+    while (cursor < text.length) {
+      const inner = text[cursor]
+      if (localEscape) localEscape = false
+      else if (inner === '\\') localEscape = true
+      else if (inner === '"') break
+      cursor += 1
+    }
+    if (cursor >= text.length) return null
+    const token = text.slice(start, cursor)
+    let parsedKey = token
+    try {
+      parsedKey = JSON.parse(`"${token}"`) as string
+    } catch {
+      // Keep the raw token for malformed escapes.
+    }
+    index = cursor + 1
+    if (parsedKey !== key) {
+      inString = false
+      continue
+    }
+    let valueStart = index
+    while (valueStart < text.length && /\s/.test(text[valueStart] ?? '')) valueStart += 1
+    if (text[valueStart] !== ':') continue
+    valueStart += 1
+    while (valueStart < text.length && /\s/.test(text[valueStart] ?? '')) valueStart += 1
+    const first = text[valueStart]
+    if (first === '"') {
+      let end = valueStart + 1
+      let valueEscape = false
+      while (end < text.length) {
+        const inner = text[end]
+        if (valueEscape) valueEscape = false
+        else if (inner === '\\') valueEscape = true
+        else if (inner === '"') break
+        end += 1
+      }
+      try {
+        return JSON.parse(text.slice(valueStart, end + 1)) as unknown
+      } catch {
+        return null
+      }
+    }
+    if (first === '{' || first === '[') {
+      const opened = first
+      const closed = opened === '{' ? '}' : ']'
+      let depth = 0
+      let valueInString = false
+      let valueEscape = false
+      for (let end = valueStart; end < text.length; end += 1) {
+        const inner = text[end]
+        if (valueInString) {
+          if (valueEscape) valueEscape = false
+          else if (inner === '\\') valueEscape = true
+          else if (inner === '"') valueInString = false
+          continue
+        }
+        if (inner === '"') {
+          valueInString = true
+          continue
+        }
+        if (inner === opened) depth += 1
+        else if (inner === closed) {
+          depth -= 1
+          if (depth === 0) {
+            try {
+              return JSON.parse(text.slice(valueStart, end + 1)) as unknown
+            } catch {
+              return null
+            }
+          }
+        }
+      }
+      return null
+    }
+    let end = valueStart
+    while (end < text.length && !/[,}\]]/.test(text[end] ?? '')) end += 1
+    try {
+      return JSON.parse(text.slice(valueStart, end).trim()) as unknown
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+interface StreamMetadata {
+  logVersion: string
+  creatorName: string
+  creatorVersion: string
+  browser: string | null
+  pages: NormalizedPage[]
+}
+
+function metadataFromPrefix(prefix: string, warnings: ParseWarning[]): StreamMetadata {
+  const version = extractJsonValue(prefix, 'version')
+  const creator = extractJsonValue(prefix, 'creator')
+  const browser = extractJsonValue(prefix, 'browser')
+  const pagesRaw = extractJsonValue(prefix, 'pages')
+  const logVersion = typeof version === 'string' ? version : 'unknown'
+  const creatorRecord = isRecord(creator) ? creator : {}
+  const browserRecord = isRecord(browser) ? browser : null
+  const browserName = browserRecord ? textValue(browserRecord.name) : null
+  const browserVersion = browserRecord ? textValue(browserRecord.version) : null
+  return {
+    logVersion,
+    creatorName: textValue(creatorRecord.name) ?? 'unknown',
+    creatorVersion: textValue(creatorRecord.version) ?? '',
+    browser:
+      browserName !== null
+        ? `${browserName}${browserVersion ? ` ${browserVersion}` : ''}`
+        : null,
+    pages: normalizePages(pagesRaw, warnings),
+  }
+}
+
+interface EntriesLocation {
+  keyIndex: number
+  bracketIndex: number | null
+}
+
+function findEntriesKey(text: string): EntriesLocation | null {
+  let inString = false
+  let escape = false
+  let stringStart = -1
+  let index = 0
+  while (index < text.length) {
+    const char = text[index]
+    if (inString) {
+      if (escape) escape = false
+      else if (char === '\\') escape = true
+      else if (char === '"') {
+        inString = false
+        const token = text.slice(stringStart + 1, index)
+        let parsed = token
+        try {
+          parsed = JSON.parse(`"${token}"`) as string
+        } catch {
+          // Ignore escape errors while scanning.
+        }
+        if (parsed === 'entries') {
+          let cursor = index + 1
+          while (cursor < text.length && /\s/.test(text[cursor] ?? '')) cursor += 1
+          if (text[cursor] === ':') {
+            cursor += 1
+            while (cursor < text.length && /\s/.test(text[cursor] ?? '')) cursor += 1
+            return {
+              keyIndex: stringStart,
+              bracketIndex: text[cursor] === '[' ? cursor : null,
+            }
+          }
+        }
+      }
+      index += 1
+      continue
+    }
+    if (char === '"') {
+      inString = true
+      stringStart = index
+    }
+    index += 1
+  }
+  return null
+}
+
+class JsonEntryArrayReader {
+  private depth = 0
+  private inString = false
+  private escape = false
+  private capture: string | null = null
+  private end = false
+  count = 0
+
+  constructor(private readonly onEntry: (json: string) => void) {}
+
+  get sawEnd(): boolean {
+    return this.end
+  }
+
+  get hasPartialEntry(): boolean {
+    return this.capture !== null
+  }
+
+  consume(text: string): void {
+    if (this.end) return
+    for (let index = 0; index < text.length; index += 1) {
+      const char = text[index] ?? ''
+      if (this.capture !== null) {
+        this.capture += char
+        if (this.inString) {
+          if (this.escape) this.escape = false
+          else if (char === '\\') this.escape = true
+          else if (char === '"') this.inString = false
+          continue
+        }
+        if (char === '"') {
+          this.inString = true
+        } else if (char === '{' || char === '[') {
+          this.depth += 1
+        } else if (char === '}' || char === ']') {
+          this.depth -= 1
+          if (this.depth === 0) {
+            const entry = this.capture
+            this.capture = null
+            this.inString = false
+            this.count += 1
+            this.onEntry(entry)
+          }
+        }
+        continue
+      }
+      if (this.inString) {
+        if (this.escape) this.escape = false
+        else if (char === '\\') this.escape = true
+        else if (char === '"') this.inString = false
+        continue
+      }
+      if (char === '"') {
+        this.inString = true
+      } else if (char === '{') {
+        this.capture = '{'
+        this.depth = 1
+        this.escape = false
+      } else if (char === ']') {
+        this.end = true
+        break
+      }
+    }
+  }
+}
+
+export async function parseHarStreaming(
+  input: ParseInput,
+  onProgress: (progress: ParseProgress) => void = () => undefined,
+): Promise<HarDocument> {
+  if (input.size > MAX_FILE_BYTES) {
+    throw new HarParseError(
+      'FILE_TOO_LARGE',
+      `This file is ${(input.size / 1024 / 1024).toFixed(1)} MiB. The browser safety limit is ${MAX_FILE_BYTES / 1024 / 1024} MiB.`,
+    )
+  }
+  if (!input.stream) {
+    throw new HarParseError('READ_FAILED', 'This browser cannot stream large files.')
+  }
+  onProgress({ stage: 'reading', message: 'Streaming large HAR entries', percent: 8 })
+  let reader: ReadableStreamDefaultReader<Uint8Array>
+  try {
+    reader = input.stream().getReader()
+  } catch {
+    throw new HarParseError('READ_FAILED', 'The browser could not open the file stream.')
+  }
+  const decoder = new TextDecoder('utf-8')
+  const warnings: ParseWarning[] = []
+  const pages: NormalizedPage[] = []
+  let pagesLoaded = false
+  let metadata: StreamMetadata = {
+    logVersion: 'unknown',
+    creatorName: 'unknown',
+    creatorVersion: '',
+    browser: null,
+    pages,
+  }
+  let searchTail = ''
+  let prefix = ''
+  let prefixTruncated = false
+  let foundEntries = false
+  let entriesStarted = false
+  let bytesRead = 0
+  let lastPercent = 0
+  let invalidEntries = 0
+  let invalidDates = 0
+  let unknownPageRefs = 0
+  const entries: NormalizedEntry[] = []
+  let pageIds = new Set<string>()
+  let finishedArray = false
+  let streamError: unknown = null
+
+  const entryReader = new JsonEntryArrayReader((json) => {
+    if (entries.length >= MAX_ENTRIES) return
+    let raw: unknown
+    try {
+      raw = JSON.parse(json) as unknown
+    } catch {
+      invalidEntries += 1
+      return
+    }
+    if (!isRecord(raw)) {
+      invalidEntries += 1
+      return
+    }
+    const entry = normalizeEntry(raw, entries.length)
+    if (!entry) {
+      invalidEntries += 1
+      return
+    }
+    if (entry.startedAtMs === null) invalidDates += 1
+    if (entry.pageRef && !pageIds.has(entry.pageRef)) unknownPageRefs += 1
+    entries.push(entry)
+  })
+
+  const processText = (text: string): void => {
+    if (entriesStarted) {
+      entryReader.consume(text)
+      if (entryReader.sawEnd) finishedArray = true
+      return
+    }
+    if (!text) return
+    if (!foundEntries) {
+      const scan = searchTail + text
+      const located = findEntriesKey(scan)
+      if (!located) {
+        searchTail = scan.slice(-160)
+        return
+      }
+      if (located.bracketIndex === null) {
+        searchTail = scan.slice(Math.max(0, located.keyIndex - 8))
+        return
+      }
+      foundEntries = true
+      searchTail = ''
+      if (!pagesLoaded) {
+        metadata = metadataFromPrefix(prefix, warnings)
+        pages.push(...metadata.pages)
+        pageIds = new Set(pages.map((page) => page.id))
+        pagesLoaded = true
+      }
+      entriesStarted = true
+      entryReader.consume(scan.slice(located.bracketIndex + 1))
+      if (entryReader.sawEnd) finishedArray = true
+    }
+  }
+
+  try {
+    while (!finishedArray) {
+      const chunk = await reader.read()
+      if (chunk.done) break
+      const value = chunk.value
+      if (!value) continue
+      bytesRead += value.byteLength
+      const text = decoder.decode(value, { stream: true })
+      if (!foundEntries && prefix.length < 16 * 1024 * 1024) {
+        prefix += text
+        if (prefix.length >= 16 * 1024 * 1024) prefixTruncated = true
+      }
+      processText(text)
+      const percent =
+        input.size > 0
+          ? Math.min(88, Math.max(10, Math.floor((bytesRead / input.size) * 78)))
+          : 30
+      if (percent - lastPercent >= 2) {
+        lastPercent = percent
+        onProgress({
+          stage: 'normalizing',
+          message: `Streaming and normalizing entries (${entries.length.toLocaleString()} loaded)`,
+          percent,
+        })
+      }
+      if (entries.length >= MAX_ENTRIES) {
+        await reader.cancel().catch(() => undefined)
+        throw new HarParseError(
+          'TOO_MANY_ENTRIES',
+          `This HAR exceeds the ${MAX_ENTRIES.toLocaleString()} entry browser safety limit.`,
+        )
+      }
+    }
+    const tail = decoder.decode()
+    if (tail && !finishedArray) processText(tail)
+  } catch (error) {
+    streamError = error
+  } finally {
+    try {
+      reader.releaseLock()
+    } catch {
+      // Reader may already be released/cancelled.
+    }
+  }
+
+  if (streamError instanceof HarParseError) throw streamError
+  if (streamError) throw new HarParseError('READ_FAILED', 'The browser could not finish reading this file.')
+
+  if (!foundEntries) {
+    throw new HarParseError('NOT_HAR', 'The HAR "log.entries" array could not be found while streaming.')
+  }
+  if (!finishedArray) {
+    throw new HarParseError('INVALID_JSON', 'The HAR entries array ended unexpectedly. The file may be truncated.')
+  }
+  if (entries.length === 0) {
+    throw new HarParseError('NO_ENTRIES', 'This HAR file contains no network requests.')
+  }
+  if (invalidEntries > 0) {
+    warnings.push({
+      code: 'INVALID_ENTRIES',
+      message: `Skipped ${invalidEntries.toLocaleString()} malformed ${invalidEntries === 1 ? 'entry' : 'entries'} while streaming.`,
+    })
+  }
+  if (invalidDates > 0) {
+    warnings.push({
+      code: 'INVALID_DATES',
+      message: `${invalidDates.toLocaleString()} entries have a missing or invalid start time.`,
+    })
+  }
+  if (unknownPageRefs > 0) {
+    warnings.push({
+      code: 'UNKNOWN_PAGE_REF',
+      message: `${unknownPageRefs.toLocaleString()} entries reference a page id not found before log.entries.`,
+    })
+  }
+  if (pages.length === 0) {
+    warnings.push({
+      code: 'STREAMING_PAGES',
+      message: 'Large-file streaming mode did not find page records before log.entries; page-level filters may be limited.',
+    })
+  }
+  if (metadata.logVersion !== '1.2') {
+    warnings.push({
+      code: 'HAR_VERSION',
+      message: `HAR version is "${metadata.logVersion}". This workbench targets HAR 1.2 and applies best-effort normalization.`,
+    })
+  }
+  if (prefixTruncated) {
+    warnings.push({
+      code: 'STREAMING_METADATA_TRUNCATED',
+      message: 'The pre-entries metadata exceeded 16 MiB; only page records found before that point were loaded.',
+    })
+  }
+  onProgress({ stage: 'finishing', message: 'Finalizing streamed capture', percent: 95 })
+  return finalizeDocument({
+    fileName: input.name,
+    fileSize: input.size > 0 ? input.size : bytesRead,
+    logVersion: metadata.logVersion,
+    creatorName: metadata.creatorName,
+    creatorVersion: metadata.creatorVersion,
+    browser: metadata.browser,
+    pages,
+    entries,
+    warnings,
+  })
+}
+
 export async function parseHarFile(
   input: ParseInput,
   onProgress: (progress: ParseProgress) => void = () => undefined,
 ): Promise<HarDocument> {
+  if (input.stream && input.size > STREAMING_THRESHOLD_BYTES) {
+    return parseHarStreaming(input, onProgress)
+  }
   if (input.size > MAX_FILE_BYTES) {
     throw new HarParseError(
       'FILE_TOO_LARGE',
@@ -700,39 +1211,16 @@ export async function parseHarFile(
   const browser =
     browserName !== null ? `${browserName}${browserVersion ? ` ${browserVersion}` : ''}` : null
 
-  // Compute a first-party domain: per page where possible, global otherwise.
-  for (const page of pages) {
-    const pageEntries = entries.filter((entry) => entry.pageRef === page.id).sort(byStart)
-    const documentEntry = pageEntries.length > 0 ? findDocument(pageEntries) : null
-    page.primaryOrigin = documentEntry?.origin || null
-    page.primaryDomain = documentEntry?.host ? registrableDomain(documentEntry.host) : null
-  }
-  const globalDocument = findDocument([...entries].sort(byStart))
-  const primaryOrigin = globalDocument?.origin || null
-  const primaryDomain = globalDocument?.host
-    ? registrableDomain(globalDocument.host)
-    : null
-  const pageDomains = new Map(pages.map((page) => [page.id, page.primaryDomain]))
-
-  for (const entry of entries) {
-    const entryPrimary = (entry.pageRef ? pageDomains.get(entry.pageRef) : null) ?? primaryDomain
-    entry.primaryDomain = entryPrimary
-    entry.thirdParty =
-      entry.host.length > 0 && entryPrimary !== null && !isSameSite(entry.host, entryPrimary)
-  }
-
   onProgress({ stage: 'finishing', message: 'Preparing analysis workspace', percent: 95 })
-  return {
+  return finalizeDocument({
     fileName: input.name,
     fileSize: input.size > 0 ? input.size : rawText.length,
-    importedAt: new Date().toISOString(),
     logVersion,
-    creator: { name: creatorName, version: creatorVersion },
+    creatorName,
+    creatorVersion,
     browser,
-    primaryOrigin,
-    primaryDomain,
     pages,
     entries,
     warnings,
-  }
+  })
 }

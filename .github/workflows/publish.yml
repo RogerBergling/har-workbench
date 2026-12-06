@@ -83,7 +83,7 @@ jobs:
             org.opencontainers.image.title=HAR Workbench
             org.opencontainers.image.description=Local-first HAR analysis, diagnostics, security review and redaction
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.licenses=NOASSERTION
+            org.opencontainers.image.licenses=MIT
             org.opencontainers.image.vendor=Roger Bergling
 
       - name: Build and push multi-arch image

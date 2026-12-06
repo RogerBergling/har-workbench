@@ -370,5 +370,7 @@ export interface ParseProgress {
   percent: number
 }
 
-export const MAX_FILE_BYTES = 256 * 1024 * 1024
-export const MAX_ENTRIES = 200_000
+export const STREAMING_THRESHOLD_BYTES = 32 * 1024 * 1024
+export const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024
+export const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024
+export const MAX_ENTRIES = 500_000

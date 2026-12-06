@@ -57,9 +57,11 @@ while unmasked. Do not screen-share or capture the unmasked state.
 
 ### Input limits
 
-- 256 MiB maximum file size.
-- 200,000 maximum HAR entries.
+- 2 GiB maximum streamed HAR, 1 GiB maximum ZIP archive.
+- 500,000 maximum HAR entries.
 - Per-body secret scan window: 1 MB.
+- ZIP extraction supports store/deflate only, rejects encrypted and ZIP64
+  archives, and keeps all work inside the tab.
 - Body previews are capped in the UI; binary content is not rendered.
 - Invalid entries are skipped with visible parse warnings.
 

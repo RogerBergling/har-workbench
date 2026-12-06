@@ -19,7 +19,7 @@ FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24 AS runtime
 LABEL org.opencontainers.image.title="HAR Workbench" \
       org.opencontainers.image.description="Local-first HAR analysis, diagnostics, security review and redaction" \
       org.opencontainers.image.source="https://github.com/RogerBergling/har-workbench" \
-      org.opencontainers.image.licenses="NOASSERTION" \
+      org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.vendor="Roger Bergling"
 
 ENV TZ=UTC \

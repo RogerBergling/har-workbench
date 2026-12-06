@@ -5,7 +5,8 @@ the application.
 
 ## What is processed
 
-- The selected HAR file is read into browser memory.
+- The selected HAR or ZIP file is read into browser memory.
+- A ZIP is unpacked in the tab; large HAR files are streamed entry-by-entry.
 - It is parsed in a Web Worker and normalized.
 - Analysis, secret/PII detection and redaction happen in the same tab.
 - The file is not persisted, uploaded, indexed, synced or logged by the app.
@@ -42,6 +43,9 @@ the unmasked state.
 - **Redacted HAR** removes auth headers, cookies, query values, known body
   secrets, PII patterns and server IPs by default. Users can remove bodies
   entirely, pseudonymize hostnames and strip IPs.
+- The redaction **audit manifest** records policy options, counts, field names
+  and a SHA-256 of the redacted output. It intentionally does not copy raw secret
+  values.
 - Redaction is best-effort. There is no guarantee that an unknown secret format
   is removed. Treat every export as sensitive, review it and apply a retention
   policy.

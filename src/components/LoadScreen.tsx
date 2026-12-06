@@ -34,7 +34,7 @@ const FEATURES: Array<{ icon: IconName; title: string; text: string }> = [
   {
     icon: 'sliders',
     title: 'Built for investigation',
-    text: 'Search, filters, request details, cURL copy, JWT inspection, status guidance and exportable reports.',
+    text: 'HAR diff, critical-path map, CORS/CSP/cookie/cache simulators, protocol inspectors, cURL copy and exportable reports.',
   },
 ]
 
@@ -104,7 +104,7 @@ export function LoadScreen({
               <Icon name="eyeOff" size={14} /> No telemetry
             </span>
             <span>
-              <Icon name="database" size={14} /> Up to {formatBytes(MAX_FILE_BYTES, 0)}
+              <Icon name="database" size={14} /> Streaming up to {formatBytes(MAX_FILE_BYTES, 0)}
             </span>
           </div>
         </div>
@@ -152,7 +152,7 @@ export function LoadScreen({
                 <ul>
                   <li>Export the HAR again from DevTools → Network → Export HAR.</li>
                   <li>Make sure the capture finished downloading; truncated JSON cannot parse.</li>
-                  <li>HAR 1.2 JSON is supported. HTML reports and ZIP files are not.</li>
+                  <li>HAR 1.2 JSON and ZIP archives containing a .har/.json file are supported.</li>
                 </ul>
               </div>
               <div className="load-error-actions">
@@ -182,7 +182,7 @@ export function LoadScreen({
                 <Icon name="upload" size={28} />
               </div>
               <h2>Drop your HAR here</h2>
-              <p>or choose a .har / .json file. The file is read locally and never leaves this tab.</p>
+              <p>or choose a .har, .json or .zip file. The file is read locally and never leaves this tab.</p>
               <button type="button" className="button button-secondary" onClick={choose}>
                 Choose file
               </button>
@@ -190,7 +190,7 @@ export function LoadScreen({
                 No capture handy? Run the synthetic demo →
               </button>
               <small className="dropzone-note">
-                HAR 1.2 · browser-safety cap {formatBytes(MAX_FILE_BYTES, 0)} · Web Worker parser
+                HAR 1.2 / ZIP · streaming cap {formatBytes(MAX_FILE_BYTES, 0)} · Web Worker parser
               </small>
             </div>
           )}
@@ -198,7 +198,7 @@ export function LoadScreen({
             ref={inputRef}
             type="file"
             className="visually-hidden"
-            accept=".har,.json,application/json"
+            accept=".har,.json,.zip,.har.zip,application/json,application/zip"
             onChange={(event) => {
               const file = event.target.files?.[0]
               if (file) onFile(file)

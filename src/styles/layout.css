@@ -412,6 +412,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.metric-grid-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .metric-grid-6 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

@@ -1,5 +1,7 @@
 import { HarParseError, parseHarFile } from '../lib/har/parse'
 import type { HarDocument, ParseProgress } from '../lib/har/types'
+import { MAX_ARCHIVE_BYTES } from '../lib/har/types'
+import { extractHarFromZip, isZipFile, ZipError } from '../lib/zip'
 
 interface ParseRequest {
   type: 'parse'
@@ -21,23 +23,40 @@ scope.onmessage = (event: MessageEvent<ParseRequest>) => {
 
   const run = async (): Promise<void> => {
     try {
+      let inputFile = file
+      const progress = (value: ParseProgress): void => {
+        scope.postMessage({ type: 'progress', requestId, progress: value } satisfies WorkerResponse)
+      }
+      if (await isZipFile(file)) {
+        if (file.size > MAX_ARCHIVE_BYTES) {
+          throw new Error(
+            `The ZIP archive is ${(file.size / 1024 / 1024).toFixed(1)} MiB; the archive limit is ${MAX_ARCHIVE_BYTES / 1024 / 1024} MiB.`,
+          )
+        }
+        progress({
+          stage: 'reading',
+          message: 'Extracting HAR from ZIP archive',
+          percent: 5,
+        })
+        inputFile = (await extractHarFromZip(file)).file
+      }
       const document = await parseHarFile(
         {
-          name: file.name,
-          size: file.size,
-          text: () => file.text(),
+          name: inputFile.name,
+          size: inputFile.size,
+          text: () => inputFile.text(),
+          stream: () => inputFile.stream(),
         },
-        (progress) => {
-          scope.postMessage({
-            type: 'progress',
-            requestId,
-            progress,
-          } satisfies WorkerResponse)
-        },
+        progress,
       )
       scope.postMessage({ type: 'result', requestId, document } satisfies WorkerResponse)
     } catch (error) {
-      const code = error instanceof HarParseError ? error.code : 'PARSE_FAILED'
+      const code =
+        error instanceof HarParseError
+          ? error.code
+          : error instanceof ZipError
+            ? 'ZIP_INVALID'
+            : 'PARSE_FAILED'
       const message =
         error instanceof Error ? error.message : 'The HAR file could not be analyzed.'
       scope.postMessage({

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { HarParseError, parseHarFile } from '../lib/har/parse'
 import type { HarDocument, ParseProgress } from '../lib/har/types'
-import { MAX_FILE_BYTES } from '../lib/har/types'
+import { MAX_ARCHIVE_BYTES, MAX_FILE_BYTES } from '../lib/har/types'
 
 export type HarWorkspaceState =
   | { status: 'idle' }
@@ -68,7 +68,12 @@ export function useHarWorkspace(): {
     async (file: File, requestId: number) => {
       try {
         const document = await parseHarFile(
-          { name: file.name, size: file.size, text: () => file.text() },
+          {
+            name: file.name,
+            size: file.size,
+            text: () => file.text(),
+            stream: () => file.stream(),
+          },
           (progress) => {
             if (requestIdRef.current !== requestId) return
             setState({
@@ -98,11 +103,14 @@ export function useHarWorkspace(): {
       const requestId = requestIdRef.current
       terminateWorker()
 
-      if (file.size > MAX_FILE_BYTES) {
+      if (
+        (file.name.toLowerCase().endsWith('.zip') && file.size > MAX_ARCHIVE_BYTES) ||
+        file.size > MAX_FILE_BYTES
+      ) {
         fail(
           file.name,
           'FILE_TOO_LARGE',
-          `This file is ${(file.size / 1024 / 1024).toFixed(1)} MiB. The browser safety limit is ${MAX_FILE_BYTES / 1024 / 1024} MiB.`,
+          `This file is ${(file.size / 1024 / 1024).toFixed(1)} MiB. The streaming HAR limit is ${MAX_FILE_BYTES / 1024 / 1024} MiB and the ZIP archive limit is ${MAX_ARCHIVE_BYTES / 1024 / 1024} MiB.`,
         )
         return
       }

@@ -10,6 +10,7 @@ import { DEFAULT_REDACTION_OPTIONS, redactBody, redactText } from '../lib/securi
 import { getHeaderValue, parseAuthScheme } from '../lib/http'
 import { statusAdvice } from '../lib/statusCodes'
 import { maskUrlSecrets, safeExternalHref } from '../lib/url'
+import { analyzeProtocols, binaryPreview } from '../lib/protocols'
 import {
   Badge,
   CategoryBadge,
@@ -271,11 +272,23 @@ export function RequestDetail({
     }
   }, [entry, onClose])
 
+  const protocols = useMemo(
+    () => (entry ? analyzeProtocols([entry]) : null),
+    [entry],
+  )
+  const binary = useMemo(
+    () => (entry ? binaryPreview(entry.response.content) : null),
+    [entry],
+  )
+
   if (!entry) return null
 
   const relatedFindings = analysis.findings.filter((finding) =>
     finding.evidence.entryIds.includes(entry.id),
   )
+  const graphQl = protocols?.graphql[0]
+  const grpc = protocols?.grpc[0]
+  const sse = protocols?.sse[0]
   const advice = statusAdvice(entry.status)
   const responseDecoded = decodedBody(entry.response.content, 2_000_000)
   const requestDecoded = entry.request.postData
@@ -538,6 +551,30 @@ export function RequestDetail({
                     : 'Bodies are masked by default. Use “Reveal secrets” to inspect the raw payload. Rendered as text, never injected into the DOM.'}
                 </span>
               </div>
+              {graphQl ? (
+                <div className="inset-card">
+                  <h4><Icon name="terminal" size={14} /> GraphQL operation</h4>
+                  <div className="mini-facts">
+                    <span><strong>{graphQl.operationType}</strong> type</span>
+                    <span><strong>{graphQl.operationName}</strong> name</span>
+                    <span><strong>{graphQl.queryLength}</strong> query chars</span>
+                    <span><strong>{graphQl.hasVariables ? 'yes' : 'no'}</strong> variables</span>
+                    <span><strong>{graphQl.responseErrors}</strong> GraphQL errors</span>
+                  </div>
+                </div>
+              ) : null}
+              {grpc ? (
+                <div className="inset-card">
+                  <h4><Icon name="layers" size={14} /> gRPC call</h4>
+                  <div className="mini-facts">
+                    <span><strong>{grpc.service}</strong> service</span>
+                    <span><strong>{grpc.operation}</strong> method</span>
+                    <span><strong>{grpc.grpcStatus ?? 'missing'}</strong> grpc-status</span>
+                    {grpc.grpcMessage ? <span><strong>{grpc.grpcMessage}</strong> message</span> : null}
+                  </div>
+                  <p className="muted small">Protobuf payloads are not decoded without a schema.</p>
+                </div>
+              ) : null}
               <div className="detail-section-head">
                 <h3>Request body</h3>
                 {requestBodyDisplay ? (
@@ -603,6 +640,20 @@ export function RequestDetail({
               </div>
               {responseBodyDisplay ? (
                 <pre className="body-preview">{pretty ? prettyPrintBody(responseBodyDisplay, entry.response.content.kind) : responseBodyDisplay}</pre>
+              ) : binary ? (
+                reveal ? (
+                  <div className="inset-card">
+                    <h4><Icon name="file" size={14} /> Binary preview</h4>
+                    <p className="muted small">{binary.bytes.toLocaleString()} bytes · first {Math.min(binary.bytes, 256)} bytes shown as hex/ASCII{binary.truncated ? ' (truncated preview)' : ''}</p>
+                    <pre className="code-preview small-code">{binary.ascii}</pre>
+                    <pre className="code-preview small-code">{binary.hex}</pre>
+                  </div>
+                ) : (
+                  <div className="inset-card">
+                    <h4><Icon name="file" size={14} /> Binary content</h4>
+                    <p className="muted small">{binary.bytes.toLocaleString()} binary bytes are not decoded. Use “Reveal secrets” to inspect a bounded hex/ASCII preview.</p>
+                  </div>
+                )
               ) : (
                 <p className="muted">
                   {responseDecoded.binary
@@ -610,6 +661,20 @@ export function RequestDetail({
                     : 'No response body captured. This may be a 204/304, a binary payload, or a capture setting that excludes bodies.'}
                 </p>
               )}
+
+              {sse ? (
+                <div className="inset-card">
+                  <h4><Icon name="activity" size={14} /> Server-sent events <Badge tone="neutral">{sse.eventCount}</Badge></h4>
+                  <ul className="sse-events">
+                    {sse.events.map((event, index) => (
+                      <li key={index}>
+                        <span className="mono small">{event.event ?? 'message'}{event.id ? ` #${event.id}` : ''}</span>
+                        <code>{reveal ? event.dataPreview : redactText(event.dataPreview, displayOptions)}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
 
               {entry.websocketMessages.length > 0 ? (
                 <div>

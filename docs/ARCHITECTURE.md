@@ -9,10 +9,11 @@ build is an immutable artifact; the container is only a hardened file server.
 File input / drag-drop
         │
         ▼
-[ Web Worker: lib/har/parse.ts ]
-  file size guard (256 MiB)
-  read text, strip BOM, JSON.parse
-  validate log.entries (200k cap)
+[ Web Worker: lib/har/parse.ts + lib/zip.ts ]
+  detect/extract a .har/.json entry from a ZIP (store/deflate)
+  small files: read text, strip BOM, JSON.parse
+  large files: stream JSON, capture log.entries incrementally
+  validate log.entries (500k cap, 2 GiB stream limit)
   normalize headers/cookies/bodies/timings/sizes
   infer resource types, pages, eTLD+1 party
   emit HarDocument
@@ -42,13 +43,19 @@ portal with focus management.
 | Module | Responsibility |
 | --- | --- |
 | `lib/har/types.ts` | permissive raw HAR types, normalized model, safety limits |
-| `lib/har/parse.ts` | validation, normalization, party classification, warnings |
+| `lib/har/parse.ts` | text/streaming validation, normalization, party classification, warnings |
+| `lib/zip.ts` | local ZIP central-directory reader and deflate extraction |
 | `lib/analysis/stats.ts` | summaries, percentiles, phase/size/timeline statistics |
 | `lib/analysis/rules.ts` | aggregate findings, passed checks and score calculation |
+| `lib/compare.ts` | baseline/current request matching, metric and finding deltas |
+| `lib/critical.ts` | initiator tree, chains, render blockers, third-party and connection analysis |
+| `lib/simulators.ts` | CORS, CSP, cookie-jar and cache simulations |
+| `lib/protocols.ts` | GraphQL/gRPC/SSE/WebSocket detection and binary preview |
 | `lib/security/audit.ts` | CSP/HSTS parsing, header coverage, cookie/transport/CORS audit |
 | `lib/security/secrets.ts` | bounded secret/PII scanning and masking |
 | `lib/security/jwt.ts` | claim decoding without signature verification |
 | `lib/security/redact.ts` | HAR reconstruction with configurable redaction |
+| `lib/security/redactionAudit.ts` | profile policies, field-level audit, manifest metadata |
 | `lib/export.ts` | sanitized Markdown/JSON/CSV reports and downloads |
 | `workers/har.worker.ts` | off-main-thread parse with structured progress/errors |
 | `hooks/useHarWorkspace.ts` | worker lifecycle, cancellation, fallback parsing |
@@ -83,11 +90,17 @@ portal with focus management.
   for header coverage; only 2xx document responses are audited.
 - Mixed content excludes top-level document navigations; plaintext HTTP findings
   cover those.
+- Streaming mode captures `log.entries` incrementally and parses page metadata
+  found before that array. Files with page records after `entries`, or vendor
+  extensions containing another `"entries"` array, may lose page-level metadata.
+- ZIP import supports store/deflate entries, rejects ZIP64/encrypted archives,
+  and streams the extracted HAR without writing it to disk.
 
 ## Parsing limits
 
-- File: 256 MiB.
-- Entries: 200,000.
+- File: 2 GiB (large files use the streaming entry parser).
+- ZIP archive: 1 GiB compressed; selected `.har`/`.json` entry is streamed after extraction.
+- Entries: 500,000.
 - Secret scan: 1 MB per body.
 - Preview: 2 MB per body in the drawer.
 - Waterfall: 400 DOM rows; use filters for larger captures.

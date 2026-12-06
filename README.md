@@ -6,6 +6,7 @@
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
 [![Publish](https://github.com/RogerBergling/har-workbench/actions/workflows/publish.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/publish.yml)
 [![GHCR](https://img.shields.io/badge/ghcr.io-har--workbench-2496ed?logo=docker&logoColor=white)](https://github.com/RogerBergling/har-workbench/pkgs/container/har-workbench)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 HAR Workbench turns a network capture into an investigation workspace: a
 phase-aware waterfall, deep statistics, a troubleshooting rule engine, a
@@ -41,11 +42,12 @@ HAR Workbench is opinionated:
 
 ### Analyze
 
-- Drag-and-drop `.har` / `.json` loading with progress, friendly parse failures
-  and a synthetic demo capture.
+- Drag-and-drop `.har`, `.json` and ZIP archives with progress, friendly parse
+  failures and a synthetic demo capture.
+- Streaming Web Worker parser for large captures (up to 2 GiB / 500k entries),
+  plus store/deflate ZIP extraction entirely in the tab.
 - HAR 1.2 normalization with common Chrome extensions (`_resourceType`,
   `_transferSize`, `_fromCache`, `_initiator`, `_priority`, `_webSocketMessages`).
-- Web Worker parser for large captures; file-size and entry-count safety limits.
 - Page-aware first/third-party classification using an eTLD+1 heuristic.
 
 ### Troubleshoot
@@ -59,6 +61,18 @@ HAR Workbench is opinionated:
 - Expired JWT detection and an in-drawer JWT claim inspector.
 - Triage plan and “what to try” recommendations written for a human under
   pressure.
+
+### Compare, map and simulate
+
+- **HAR compare/diff** against a baseline: matched requests by method + URL,
+  duration/TTFB/size deltas, status changes, added/removed requests and new or
+  resolved findings.
+- **Critical path** view: initiator dependency tree, longest chains, likely
+  render blockers, third-party impact and connection reuse.
+- **Browser simulators** for CORS, CSP, cookie-jar replay and cache policy,
+  explaining why a captured request would pass, fail or need revalidation.
+- **Protocol inspectors** for GraphQL, gRPC, SSE, WebSockets and binary payloads,
+  including safe hex/ASCII preview of captured binary bodies.
 
 ### Measure
 
@@ -88,6 +102,8 @@ HAR Workbench is opinionated:
   set cookies, server banners and missing content types.
 - Configurable **redacted HAR** export plus sanitized JSON, Markdown and CSV
   reports that never include headers or bodies.
+- Redaction **policy profiles, change audit, redacted JSON preview and a SHA-256
+  audit manifest** that records field-level changes without copying raw values.
 
 ### Inspect
 
@@ -214,10 +230,15 @@ Thresholds and the scoring formula are documented in
 
 ## Limitations
 
-- Browser-only safety limits: 256 MiB file, 200,000 entries.
-- Binary response content is not rendered.
+- Browser-only safety limits: 2 GiB streamed HAR, 1 GiB ZIP archive, 500,000
+  entries.
+- Binary response content is not executed; captured binary payloads can show a
+  bounded hex/ASCII preview.
 - Secret/PII detection is pattern-based and capped at a 1 MB scan window per
   body; it can miss unknown formats and can produce false positives.
+- Cache/CORS/CSP/cookie simulations are explanatory heuristics, not a real
+  browser replay; service workers, partitioning, eviction and TLS internals are
+  not visible in a HAR.
 - Some browser extensions omit response bodies or cookie attributes.
 - Third-party classification is approximate.
 - A HAR records browser observations, not a live server trace.
@@ -233,5 +254,4 @@ fixtures. Never commit a real HAR file.
 
 ## License
 
-No license has been declared for this repository yet. Add one before
-redistributing the code or image outside your organization.
+MIT © 2026 Roger Bergling. See [LICENSE](LICENSE).

@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHarWorkspace } from './hooks/useHarWorkspace'
 import { useTheme } from './hooks/useTheme'
 import { analyzeHar } from './lib/analysis/analyze'
+import { CompareView } from './components/CompareView'
+import { CriticalPathView } from './components/CriticalPathView'
+import { SimulatorsView } from './components/SimulatorsView'
+import { ProtocolsView } from './components/ProtocolsView'
 import { DEMO_FILE_NAME, DEMO_HAR_JSON } from './demo/demoHar'
 import { formatBytes, formatNumber } from './lib/format'
 import type { TabId } from './uiTypes'
@@ -22,13 +26,19 @@ const TAB_ICONS: Record<TabId, IconName> = {
   overview: 'activity',
   requests: 'list',
   waterfall: 'waterfall',
+  critical: 'zap',
   diagnostics: 'diagnostics',
   security: 'shield',
+  simulators: 'sliders',
+  protocols: 'terminal',
   statistics: 'chart',
+  compare: 'layers',
 }
 
 export default function App(): React.ReactElement {
   const { state, loadFile, reset } = useHarWorkspace()
+  const baseline = useHarWorkspace()
+  const resetBaseline = baseline.reset
   const { theme, toggleTheme } = useTheme()
   const [tab, setTab] = useState<TabId>('overview')
   const [selectedEntryId, setSelectedEntryId] = useState<number | null>(null)
@@ -42,6 +52,12 @@ export default function App(): React.ReactElement {
   const analysis = useMemo(
     () => (document ? analyzeHar(document) : null),
     [document],
+  )
+  const baselineDocument =
+    baseline.state.status === 'ready' ? baseline.state.document : null
+  const baselineAnalysis = useMemo(
+    () => (baselineDocument ? analyzeHar(baselineDocument) : null),
+    [baselineDocument],
   )
   const selectedEntry =
     document && selectedEntryId !== null
@@ -60,7 +76,8 @@ export default function App(): React.ReactElement {
     setSelectedEntryId(null)
     setExportOpen(false)
     setRevealSensitive(false)
-  }, [state])
+    resetBaseline()
+  }, [state, resetBaseline])
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -215,7 +232,7 @@ export default function App(): React.ReactElement {
         ref={fileInputRef}
         type="file"
         className="visually-hidden"
-        accept=".har,.json,application/json"
+        accept=".har,.json,.zip,.har.zip,application/json,application/zip"
         onChange={(event) => {
           const file = event.target.files?.[0]
           if (file) loadFile(file)
@@ -258,6 +275,13 @@ export default function App(): React.ReactElement {
             {tab === 'waterfall' ? (
               <WaterfallView document={document} analysis={analysis} onOpenEntry={setSelectedEntryId} />
             ) : null}
+            {tab === 'critical' ? (
+              <CriticalPathView
+                document={document}
+                analysis={analysis}
+                onOpenEntry={setSelectedEntryId}
+              />
+            ) : null}
             {tab === 'diagnostics' ? (
               <DiagnosticsView analysis={analysis} onOpenEntry={setSelectedEntryId} />
             ) : null}
@@ -270,8 +294,29 @@ export default function App(): React.ReactElement {
                 onRevealSensitiveChange={setRevealSensitive}
               />
             ) : null}
+            {tab === 'simulators' ? (
+              <SimulatorsView document={document} />
+            ) : null}
+            {tab === 'protocols' ? (
+              <ProtocolsView
+                document={document}
+                onOpenEntry={setSelectedEntryId}
+                revealSensitive={revealSensitive}
+              />
+            ) : null}
             {tab === 'statistics' ? (
               <StatisticsView analysis={analysis} onExport={() => setExportOpen(true)} />
+            ) : null}
+            {tab === 'compare' ? (
+              <CompareView
+                currentDocument={document}
+                currentAnalysis={analysis}
+                baselineState={baseline.state}
+                baselineAnalysis={baselineAnalysis}
+                onLoadBaseline={baseline.loadFile}
+                onResetBaseline={baseline.reset}
+                onOpenEntry={setSelectedEntryId}
+              />
             ) : null}
           </>
         )}
