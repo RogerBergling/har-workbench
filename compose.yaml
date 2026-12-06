@@ -1,0 +1,42 @@
+name: har-workbench
+
+# Run with:
+#   cp .env.example .env
+#   docker compose pull
+#   docker compose up -d
+#
+# A static HAR analyzer needs no database, no server-side secrets and no
+# writable storage. The container is intentionally locked down accordingly.
+
+services:
+  har-workbench:
+    image: ${HAR_WORKBENCH_IMAGE:-ghcr.io/rogerbergling/har-workbench:latest}
+    container_name: har-workbench
+    restart: unless-stopped
+    ports:
+      - "${HAR_WORKBENCH_BIND:-127.0.0.1}:${HAR_WORKBENCH_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "101:101"
+    pids_limit: 64
+    mem_limit: 128m
+    ulimits:
+      nofile:
+        soft: 1024
+        hard: 2048
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/healthz | grep -q ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

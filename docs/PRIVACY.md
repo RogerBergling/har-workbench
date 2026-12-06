@@ -1,0 +1,67 @@
+# Privacy
+
+HAR Workbench is designed so that capture data has no path off the device through
+the application.
+
+## What is processed
+
+- The selected HAR file is read into browser memory.
+- It is parsed in a Web Worker and normalized.
+- Analysis, secret/PII detection and redaction happen in the same tab.
+- The file is not persisted, uploaded, indexed, synced or logged by the app.
+
+## What is stored
+
+- `localStorage["har-workbench.theme"]` — `dark` or `light`. Nothing else.
+- No cookies are set by the app.
+- No service worker or cache storage is installed by the app.
+- The loaded capture disappears on reload or “Close capture”.
+
+## Network activity
+
+- The production CSP sets `connect-src 'none'`; the app has no `fetch`,
+  `XMLHttpRequest`, WebSocket or telemetry code.
+- There are no third-party scripts, fonts, analytics, pixels or CDN assets.
+- If a user explicitly clicks an external request URL in the drawer, the browser
+  opens that URL in a new tab. That navigation is user-initiated and leaves the
+  app; the destination may log the request.
+- Development mode uses Vite's local HMR WebSocket. Production does not.
+
+## Exports
+
+- **Reports** (JSON/Markdown/CSV) intentionally omit headers, bodies and query
+  values; hostnames and paths remain.
+- **Redacted HAR** removes auth headers, cookies, query values, known body
+  secrets, PII patterns and server IPs by default. Users can remove bodies
+  entirely, pseudonymize hostnames and strip IPs.
+- Redaction is best-effort. There is no guarantee that an unknown secret format
+  is removed. Treat every export as sensitive, review it and apply a retention
+  policy.
+
+## Clipboard
+
+Copy buttons write explicitly requested content to the local clipboard. The app
+does not read the clipboard.
+
+## Browser permissions
+
+The app requests no camera, microphone, geolocation, notification or persistent
+storage permissions. The container sends a restrictive `Permissions-Policy`.
+
+## Children / analytics / advertising
+
+None. There is no account, tracking or advertising integration.
+
+## Hosting operator responsibilities
+
+If you self-host or share an instance:
+
+- keep the origin on loopback/private networking unless a TLS proxy and
+  authentication are in place;
+- do not add reverse-proxy request-body logging for HAR uploads (the app has no
+  uploads);
+- decide a retention policy for exported HAR files and reports;
+- ensure operators understand that redaction is pattern-based.
+
+This document describes data handling, not legal compliance. Consult your privacy
+or legal team for GDPR/CCPA/HIPAA obligations in your environment.

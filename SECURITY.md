@@ -1,0 +1,116 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please **do not open a public issue** for a security vulnerability.
+
+Use GitHub's private vulnerability reporting on this repository:
+<https://github.com/RogerBergling/har-workbench/security/advisories/new>.
+
+Include the affected version/commit, a minimal reproduction, impact and any
+suggested fix. Do not attach a real HAR file. If you must demonstrate a parsing
+or rendering issue, use a synthetic capture with fake secrets.
+
+There is no bounty program. Good-faith reports are acknowledged and credited
+unless you prefer otherwise.
+
+## Supported versions
+
+| Version | Supported |
+| --- | --- |
+| `main` / `latest` image | Yes |
+| Older tags | Best effort; upgrade is usually the fix |
+
+## Security model
+
+### Data path
+
+1. The user selects a file. The browser reads it locally.
+2. A module Web Worker parses and normalizes the JSON. It posts a normalized
+   document back to the page.
+3. Statistics, secret scanning, findings and exports run in the tab.
+4. No application code calls `fetch`, `XMLHttpRequest`, WebSocket or a remote
+   logging endpoint. The production CSP sets `connect-src 'none'`.
+5. The only persistence is the theme preference in `localStorage`. Captures are
+   not persisted, indexed, uploaded or shared unless the user explicitly exports
+   and sends them.
+
+### Rendering untrusted HAR content
+
+- All HAR-derived strings are rendered as React text nodes or inside `<pre>`
+  text. The app does not use `dangerouslySetInnerHTML`, `innerHTML`, `eval` or
+  `new Function`.
+- HTML/JS/JSON response bodies are never executed or injected into the page.
+- Request URLs become external links only when the URL parses as `http:` or
+  `https:`, and only when the user clicks. No link is opened automatically.
+- Object URLs used for downloads are revoked after use.
+- URLs and headers in reports are sanitized; query values are removed.
+
+### Input limits
+
+- 256 MiB maximum file size.
+- 200,000 maximum HAR entries.
+- Per-body secret scan window: 1 MB.
+- Body previews are capped in the UI; binary content is not rendered.
+- Invalid entries are skipped with visible parse warnings.
+
+### Redaction
+
+Redaction is deliberately conservative by default: auth headers, cookie
+headers/arrays, all query values, known body secrets, PII patterns and server IPs
+are removed. Users can additionally remove bodies entirely, which is the only
+way to avoid depending on pattern coverage.
+
+Redaction cannot prove safety. Unknown secret formats, data in paths or
+hostnames, and data outside the scanned window can survive. Review the output
+before sharing.
+
+### Container hardening
+
+- Non-root UID/GID `101:101`.
+- Read-only root filesystem with a small `/tmp` tmpfs.
+- All Linux capabilities dropped.
+- `no-new-privileges` enabled.
+- Loopback-only port binding by default.
+- No server-side runtime secrets or database.
+- Strict CSP, COOP, COEP, CORP, HSTS, `nosniff`, frame denial, referrer and
+  permissions policies.
+- Static-only method allowlist (`GET`/`HEAD`); all other methods return 405.
+- Nginx `server_tokens off`.
+
+TLS must be terminated by a reverse proxy in front of the container. HSTS is
+only effective when the browser sees the response over HTTPS.
+
+### Supply chain
+
+- Runtime dependencies are limited to React and React DOM.
+- `package-lock.json` is committed and CI uses `npm ci`.
+- CI audits production dependencies, then runs typecheck, ESLint, Vitest, CodeQL
+  and a read-only container smoke test.
+- GitHub Actions are pinned to commit SHAs.
+- The publish workflow uses multi-arch BuildKit with provenance and SBOM
+  attestations.
+- Dependabot monitors npm, GitHub Actions and Docker base images.
+
+## Out of scope
+
+- A HAR file containing real credentials. That is expected input; the product
+  provides redaction, but the user must handle and dispose of the original file
+  safely.
+- False positives/negatives from pattern-based secret or PII detection.
+- Self-XSS requiring the user to paste attacker content into DevTools.
+- Attacks requiring control of the user's machine, browser profile or clipboard.
+- Vulnerabilities in third-party browser extensions that produced the HAR.
+- Missing security headers in the *captured* application. HAR Workbench reports
+  those; it does not fix the captured app.
+- Availability of a self-hosted instance under a denial-of-service attack; put
+  it behind an authenticated proxy if exposed.
+
+## Operator recommendations
+
+- Keep the published port on loopback or a private network.
+- Put TLS and authentication in front of any shared deployment.
+- Pin the image by digest for production.
+- Review GHCR package visibility before using anonymous pulls.
+- Rebuild and redeploy after Dependabot/security updates.
+- Treat downloaded HAR/report files as sensitive data with a retention policy.

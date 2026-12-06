@@ -1,0 +1,27 @@
+{
+  "name": "HAR Workbench",
+  "short_name": "HAR Workbench",
+  "description": "Local-first HAR analysis, diagnostics, security review and redaction.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070b10",
+  "theme_color": "#0b1118",
+  "categories": ["developer", "developer tools", "utilities", "security"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

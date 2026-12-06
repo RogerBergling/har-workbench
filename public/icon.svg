@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="HAR Workbench">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102d31"/>
+      <stop offset=".55" stop-color="#08141d"/>
+      <stop offset="1" stop-color="#050a10"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="112" y1="88" x2="400" y2="432" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5eead4"/>
+      <stop offset=".52" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(256 194) rotate(90) scale(230)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5eead4" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <circle cx="256" cy="220" r="236" fill="url(#glow)"/>
+  <path d="M256 64 416 120v140c0 96-68 164-160 196-92-32-160-100-160-196V120L256 64Z" fill="#0b2025" fill-opacity=".66" stroke="url(#edge)" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M256 76 404 128v130c0 87-61 148-148 179-87-31-148-92-148-179V128L256 76Z" fill="none" stroke="#5eead4" stroke-opacity=".15" stroke-width="5"/>
+  <path d="M256 88 392 136v122c0 80-55 136-136 166-81-30-136-86-136-166V136L256 88Z" fill="#071318" fill-opacity=".55"/>
+  <g filter="url(#soft)" opacity=".55">
+    <path d="M170 272h44l26-66 42 128 30-86 20 42h30" fill="none" stroke="#5eead4" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M170 272h44l26-66 42 128 30-86 20 42h30" fill="none" stroke="#5eead4" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M180 344h152" stroke="#94a3b8" stroke-opacity=".4" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="350" cy="290" r="11" fill="#5eead4"/>
+  <circle cx="350" cy="290" r="22" fill="none" stroke="#5eead4" stroke-opacity=".3" stroke-width="5"/>
+  <circle cx="182" cy="402" r="5" fill="#38bdf8"/>
+  <circle cx="204" cy="402" r="5" fill="#38bdf8" fill-opacity=".6"/>
+  <circle cx="226" cy="402" r="5" fill="#38bdf8" fill-opacity=".3"/>
+</svg>

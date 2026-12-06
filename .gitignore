@@ -83,3 +83,7 @@ target/
 *.sqlite
 *.sqlite3
 *.db
+# A HAR is a credential dump. Never commit captures by accident.
+*.har
+*.har.zip
+*.harlog

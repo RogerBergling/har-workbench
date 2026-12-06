@@ -1,0 +1,55 @@
+/* Responsive layout rules live with their components in views.css. This file
+   keeps cross-cutting adaptations and print behavior in one place. */
+
+@media (max-width: 360px) {
+  .app-tabs button {
+    padding: 0.5rem 0.4rem;
+  }
+
+  .app-tabs button.active span:not(.nav-count) {
+    display: none;
+  }
+
+  .button {
+    white-space: normal;
+  }
+}
+
+@media print {
+  .app-header,
+  .app-footer,
+  .toolbar-card,
+  .copy-button,
+  .button,
+  .icon-button,
+  .skip-link,
+  .waterfall-scroll,
+  .drawer-backdrop,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-size: 11pt;
+  }
+
+  .card,
+  .metric {
+    break-inside: avoid;
+    border: 1px solid #d1d5db !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .app-main {
+    max-width: none;
+    padding: 0;
+  }
+
+  a {
+    color: #111827 !important;
+    text-decoration: underline;
+  }
+}

@@ -1,13 +1,235 @@
-# har-workbench
+# HAR Workbench
 
-Analyzing har files
+**A local-first forensics bench for HTTP Archive (HAR) captures.**
 
-## Getting started
+[![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
+[![Publish](https://github.com/RogerBergling/har-workbench/actions/workflows/publish.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/publish.yml)
+[![GHCR](https://img.shields.io/badge/ghcr.io-har--workbench-2496ed?logo=docker&logoColor=white)](https://github.com/RogerBergling/har-workbench/pkgs/container/har-workbench)
 
-Describe how to install, configure, and run this project here.
+HAR Workbench turns a network capture into an investigation workspace: a
+phase-aware waterfall, deep statistics, a troubleshooting rule engine, a
+security/secret review, and a redaction pipeline for sharing evidence without
+sharing credentials.
 
-## Repository notes
+Everything runs in the browser. There is no backend, no analytics, no telemetry
+and no runtime network path for capture data. The production container also
+ships a `connect-src 'none'` Content Security Policy.
 
-- The default branch is `main`.
-- Local secrets belong in `.env`; only `.env.example` should be committed.
-- Run `git-create` in this directory to verify the repository before pushing.
+![HAR Workbench icon](public/icon.svg)
+
+## Why this exists
+
+A HAR file is simultaneously the best troubleshooting artifact a browser can
+produce and a potential credential dump. Most HAR viewers either upload the file
+to a server, hide the important numbers, or ignore the security exposure.
+
+HAR Workbench is opinionated:
+
+- **The file never leaves the tab.** Parsing happens in a Web Worker; analysis
+  and redaction happen on the main thread.
+- **Every symptom gets an explanation.** Findings state what happened, why it
+  matters and what to try next.
+- **Statistics are first-class.** Percentiles, phase timing, cache/compression,
+  distributions, domains, pages and raw sizes are all exposed.
+- **Sharing is a deliberate, redacted action.** Reports omit headers, bodies and
+  query values; HAR export can strip auth, cookies, bodies, PII and IPs.
+
+## Feature map
+
+### Analyze
+
+- Drag-and-drop `.har` / `.json` loading with progress, friendly parse failures
+  and a synthetic demo capture.
+- HAR 1.2 normalization with common Chrome extensions (`_resourceType`,
+  `_transferSize`, `_fromCache`, `_initiator`, `_priority`, `_webSocketMessages`).
+- Web Worker parser for large captures; file-size and entry-count safety limits.
+- Page-aware first/third-party classification using an eTLD+1 heuristic.
+
+### Troubleshoot
+
+- Rule-based findings across reliability, performance, security, privacy,
+  caching, content and capture quality.
+- Evidence links from every finding into the affected request.
+- Status-code guidance, 4xx/5xx separation, auth/rate-limit/redirect-loop
+  detection, DNS/connect/TTFB/receive phase analysis, compression and cache
+  diagnostics.
+- Expired JWT detection and an in-drawer JWT claim inspector.
+- Triage plan and “what to try” recommendations written for a human under
+  pressure.
+
+### Measure
+
+- Request/transfer/decoded/header/body totals.
+- Average, median and p75/p90/p95/p99/max timings; TTFB percentiles.
+- Duration, TTFB and transfer-size histograms.
+- Per-phase timing (blocked, DNS, connect, TLS, send, wait, receive).
+- Status, method, resource type, MIME, protocol, scheme, initiator and priority
+  distributions.
+- Cache hits/304s, Cache-Control directives, static-asset cache gaps, estimated
+  savings and cookie-setting cache risks.
+- Compression encodings and savings opportunity.
+- Domain/page tables with transfer, decoded bytes, average, p95 and errors.
+- 40-bucket throughput/error timeline.
+
+### Security review
+
+- Secret scanning for authorization headers, cookies, JWTs, cloud/provider
+  tokens, private keys, URL credentials and sensitive field names.
+- Pattern-based PII detection (emails, Luhn-valid cards, SSN-shaped values).
+- JWT expiry, `alg=none`, missing-signature and claim inspection.
+- Transport inspection: plaintext HTTP, mixed content, credentials over HTTP.
+- HTML security-header coverage: CSP, HSTS, `nosniff`, frame protection, referrer
+  and permissions policy; weak CSP directive detection.
+- Cookie hygiene: Secure, HttpOnly, SameSite, session lifetime, scope.
+- CORS wildcard/credentials combinations, Basic auth, cacheable responses that
+  set cookies, server banners and missing content types.
+- Configurable **redacted HAR** export plus sanitized JSON, Markdown and CSV
+  reports that never include headers or bodies.
+
+### Inspect
+
+- Search and filter by URL, host, status, MIME, method, resource type, page,
+  cache, third-party and slow thresholds.
+- Sortable, paginated request inventory.
+- Request drawer with summary, headers, content, cookies, timing, security and
+  raw debug metadata.
+- Copy URL / headers / body / cURL (explicit, local clipboard action).
+
+## Quick start
+
+### Docker (recommended)
+
+```bash
+cp .env.example .env
+docker compose pull
+docker compose up -d
+```
+
+Open <http://127.0.0.1:8080>.
+
+The default bind is loopback-only and the container runs as UID/GID 101 with a
+read-only root filesystem, no Linux capabilities, a 32 MiB `noexec,nosuid,nodev`
+`/tmp` tmpfs and a PID/memory ceiling. See
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for TLS,
+reverse-proxy and GHCR guidance.
+
+### Local development
+
+Requirements: Node **22.12+** (Node 24 LTS recommended) and npm.
+
+```bash
+nvm use                 # .nvmrc = 24
+npm ci
+npm run dev             # http://127.0.0.1:5173
+```
+
+Quality gates:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:coverage
+npm run build
+npm run check           # all of the above
+```
+
+The production build is a static SPA in `dist/`. Serve it with any static file
+server; the included container config is the audited reference.
+
+### Container image
+
+Published by GitHub Actions to GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/rogerbergling/har-workbench:latest
+```
+
+Tags: `latest` (default branch), semver tags for `v*.*.*`, branch tags, and
+`sha-*`. Images are multi-arch (`linux/amd64`, `linux/arm64`) with provenance
+and SBOM attestations.
+
+> New GHCR packages can default to private. If anonymous pulls fail, either make
+> the package public in GitHub package settings or authenticate first:
+> `echo "$GHCR_TOKEN" | docker login ghcr.io -u <user> --password-stdin`.
+> See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Repository layout
+
+```text
+src/
+  components/            React views, charts, drawer, dialogs
+  demo/                  synthetic demo capture (no real data)
+  hooks/                 worker lifecycle and theme
+  lib/
+    har/                 HAR types, normalization, limits
+    analysis/            statistics, findings, scores, rule engine
+    security/            header/cookie audit, secrets, JWT, redaction
+    export.ts            sanitized reports and downloads
+  workers/har.worker.ts  off-main-thread parse
+docker/nginx.conf        hardened static server, CSP and cache policy
+compose.yaml             read-only, non-root container
+.github/workflows/       CI, CodeQL, multi-arch GHCR publish
+docs/                    architecture, diagnostics, deployment, privacy
+```
+
+## Security model in one minute
+
+- The HAR is treated as **untrusted input and a credential**. Bodies are rendered
+  as text only; the app never uses `dangerouslySetInnerHTML`, `innerHTML`,
+  `eval` or `new Function`.
+- Production CSP: `default-src 'self'`, `script-src 'self'`,
+  `connect-src 'none'`, `object-src 'none'`, `frame-ancestors 'none'`,
+  `base-uri 'none'`, `form-action 'none'`. Inline styles are permitted because
+  chart/bar widths use dynamic `style` attributes.
+- No third-party scripts, fonts, images or analytics are loaded. The only
+  network request is the one the user makes if they click an external request
+  URL; a HAR never triggers it automatically.
+- Secret redaction is **best-effort**. Remove bodies entirely if you are unsure;
+  no pattern scanner can prove a file is safe.
+- The container is non-root, read-only, capability-free and binds to loopback by
+  default. TLS must be terminated in front of it.
+
+Full threat model and reporting instructions: [SECURITY.md](SECURITY.md).
+
+## Understanding the numbers
+
+- **Transferred** prefers `_transferSize`; otherwise response body + response
+  header size. It is an estimate when fields are missing.
+- **Decoded/content** comes from `content.size` (uncompressed body).
+- **TTFB** is the HAR `wait` phase. **Connect includes TLS**; the URL/waterfall
+  views split TLS out for readability.
+- **Percentiles** use linear interpolation over all captured entries.
+- **First/third party** uses a compact eTLD+1 registry, not the full Public Suffix
+  List.
+- A HAR cannot prove TLS certificate validity, server authorization policy, CSP
+  enforcement in the browser or backend health. Findings are evidence-backed
+  heuristics, not verdicts.
+
+Thresholds and the scoring formula are documented in
+[docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md).
+
+## Limitations
+
+- Browser-only safety limits: 256 MiB file, 200,000 entries.
+- Binary response content is not rendered.
+- Secret/PII detection is pattern-based and capped at a 1 MB scan window per
+  body; it can miss unknown formats and can produce false positives.
+- Some browser extensions omit response bodies or cookie attributes.
+- Third-party classification is approximate.
+- A HAR records browser observations, not a live server trace.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for internals and
+[docs/PRIVACY.md](docs/PRIVACY.md) for the data-handling statement.
+
+## Contributing
+
+Issues and pull requests are welcome. Please read
+[CONTRIBUTING.md](CONTRIBUTING.md) before adding rules, dependencies or capture
+fixtures. Never commit a real HAR file.
+
+## License
+
+No license has been declared for this repository yet. Add one before
+redistributing the code or image outside your organization.
