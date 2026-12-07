@@ -18,8 +18,9 @@ unless you prefer otherwise.
 
 | Version | Supported |
 | --- | --- |
-| `main` / `latest` image | Yes |
-| Older tags | Best effort; upgrade is usually the fix |
+| `1.x` / `latest` image | Yes |
+| `main` | Yes |
+| `0.x` | Upgrade recommended; no security backports |
 
 ## Security model
 

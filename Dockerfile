@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ---- Build -----------------------------------------------------------------
-FROM node:24-alpine AS build
+FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
 
 WORKDIR /app
 
@@ -14,11 +14,12 @@ COPY . .
 RUN npm run build
 
 # ---- Runtime ---------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24 AS runtime
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS runtime
 
 LABEL org.opencontainers.image.title="HAR Workbench" \
       org.opencontainers.image.description="Local-first HAR analysis, diagnostics, security review and redaction" \
       org.opencontainers.image.source="https://github.com/RogerBergling/har-workbench" \
+      org.opencontainers.image.version="1.0.0" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.vendor="Roger Bergling"
 

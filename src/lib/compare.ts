@@ -1,5 +1,6 @@
 import type { Analysis, FindingSeverity } from './analysis/types'
 import type { HarDocument, NormalizedEntry } from './har/types'
+import { diffEntryBodies, type EntryBodyDiff } from './bodyDiff'
 import { formatBytes, formatDuration, formatNumber, formatPercent } from './format'
 
 export type MetricUnit = 'count' | 'bytes' | 'ms' | 'percent' | 'score'
@@ -56,6 +57,7 @@ export interface CaptureComparison {
   findingsAdded: FindingChange[]
   findingsResolved: FindingChange[]
   findingChanges: FindingChange[]
+  bodyDiffs: EntryBodyDiff[]
 }
 
 const EMPTY_DELTA_THRESHOLD_MS = 100
@@ -247,6 +249,10 @@ export function compareCaptures(
     .filter((diff) => diff.statusChanged)
     .sort((a, b) => Math.abs(b.durationDelta) - Math.abs(a.durationDelta))
     .slice(0, 50)
+  const bodyDiffs = changed
+    .slice(0, 80)
+    .map((diff) => diffEntryBodies(diff.baseline, diff.current))
+    .filter((diff): diff is EntryBodyDiff => diff !== null)
   const findings = findingChanges(baselineAnalysis, currentAnalysis)
 
   const metrics: ComparisonMetric[] = [
@@ -287,6 +293,7 @@ export function compareCaptures(
     findingsAdded: findings.added.slice(0, 50),
     findingsResolved: findings.resolved.slice(0, 50),
     findingChanges: findings.all.slice(0, 100),
+    bodyDiffs,
   }
 }
 

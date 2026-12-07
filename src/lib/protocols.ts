@@ -7,6 +7,7 @@ export interface GraphQLOperation {
   url: string
   operationType: string
   operationName: string
+  query: string
   queryLength: number
   hasVariables: boolean
   status: number
@@ -142,6 +143,7 @@ function graphQlFromEntry(entry: NormalizedEntry): GraphQLOperation | null {
     url: entry.url,
     operationType: parsedQuery.type,
     operationName: parsedQuery.name,
+    query,
     queryLength: query.length,
     hasVariables,
     status: entry.status,

@@ -87,3 +87,7 @@ target/
 *.har
 *.har.zip
 *.harlog
+
+# Playwright
+playwright-report/
+test-results/

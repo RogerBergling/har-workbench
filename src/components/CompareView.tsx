@@ -9,8 +9,12 @@ import {
   headerDeltaSummary,
   type EntryDiff,
 } from '../lib/compare'
+import { bodyDiffChanged, type BodyDiff } from '../lib/bodyDiff'
 import { formatBytes, formatDate, formatDuration, formatNumber, formatPercent } from '../lib/format'
+import { safeParseUrl } from '../lib/url'
 import { Badge, Card, EmptyPanel, ProgressBar, SectionHeading, SeverityBadge, StatusBadge } from './ui'
+import { SnapshotHistory } from './SnapshotHistory'
+import type { SnapshotHook } from '../hooks/useSnapshots'
 import { Icon } from './Icons'
 
 function shortPath(entry: NormalizedEntry): string {
@@ -132,6 +136,21 @@ function EntryTable({
   )
 }
 
+function BodyDiffDetails({ label, diff }: { label: string; diff: BodyDiff | null }): React.ReactElement | null {
+  if (!bodyDiffChanged(diff) || !diff) return null
+  return (
+    <details className="body-diff">
+      <summary>{label}: {diff.added.length} added · {diff.removed.length} removed · {diff.changed.length} changed · {diff.typeChanges.length} type changes</summary>
+      <div className="body-diff-lists">
+        {diff.added.length > 0 ? <div><strong>Added</strong><ul>{diff.added.slice(0, 12).map((path) => <li key={path}><code>{path}</code></li>)}</ul></div> : null}
+        {diff.removed.length > 0 ? <div><strong>Removed</strong><ul>{diff.removed.slice(0, 12).map((path) => <li key={path}><code>{path}</code></li>)}</ul></div> : null}
+        {diff.changed.length > 0 ? <div><strong>Changed</strong><ul>{diff.changed.slice(0, 12).map((path) => <li key={path}><code>{path}</code></li>)}</ul></div> : null}
+        {diff.typeChanges.length > 0 ? <div><strong>Type changes</strong><ul>{diff.typeChanges.slice(0, 8).map((path) => <li key={path}><code>{path}</code></li>)}</ul></div> : null}
+      </div>
+    </details>
+  )
+}
+
 export function CompareView({
   currentDocument,
   currentAnalysis,
@@ -140,6 +159,7 @@ export function CompareView({
   onLoadBaseline,
   onResetBaseline,
   onOpenEntry,
+  snapshots,
 }: {
   currentDocument: HarDocument
   currentAnalysis: Analysis
@@ -148,6 +168,7 @@ export function CompareView({
   onLoadBaseline: (file: File) => void
   onResetBaseline: () => void
   onOpenEntry: (id: number) => void
+  snapshots: SnapshotHook
 }): React.ReactElement {
   const inputRef = useRef<HTMLInputElement>(null)
   const baselineDocument = baselineState.status === 'ready' ? baselineState.document : null
@@ -158,6 +179,9 @@ export function CompareView({
         : null,
     [baselineDocument, baselineAnalysis, currentDocument, currentAnalysis],
   )
+  const bodyDiffs = comparison?.bodyDiffs.filter(
+    (diff) => bodyDiffChanged(diff.request) || bodyDiffChanged(diff.response),
+  ) ?? []
 
   return (
     <div className="view-stack">
@@ -165,6 +189,7 @@ export function CompareView({
         ref={inputRef}
         type="file"
         className="visually-hidden"
+        aria-label="Open baseline HAR, JSON or ZIP capture"
         accept=".har,.json,.zip,.har.zip,application/json,application/zip"
         onChange={(event) => {
           const file = event.target.files?.[0]
@@ -277,6 +302,73 @@ export function CompareView({
               {comparison.removedCount > comparison.removed.length ? <p className="muted small">Showing first {comparison.removed.length} of {comparison.removedCount}.</p> : null}
             </Card>
           </div>
+
+          <Card>
+            <SectionHeading
+              title="Structural body changes"
+              subtitle="JSON-aware request/response diffs for the first 80 changed matches. Field paths only; values are never shown in this diff."
+              icon="code"
+              actions={<Badge tone={bodyDiffs.length > 0 ? 'warn' : 'good'}>{bodyDiffs.length} body changes</Badge>}
+            />
+            {bodyDiffs.length === 0 ? (
+              <p className="muted">No structural JSON body changes among the changed requests.</p>
+            ) : (
+              <div className="table-scroll table-tall">
+                <table className="data-table compact-table body-diff-table">
+                  <thead><tr><th>Request</th><th>Body</th></tr></thead>
+                  <tbody>
+                    {bodyDiffs.slice(0, 30).map((diff) => (
+                      <tr key={diff.entryId}>
+                        <td>
+                          <button type="button" className="table-link" onClick={() => onOpenEntry(diff.entryId)}>
+                            <span className="table-host">{diff.method} {safeParseUrl(diff.url)?.host ?? 'unknown host'}</span>
+                            <span className="table-path">{safeParseUrl(diff.url)?.pathname ?? diff.url}</span>
+                          </button>
+                        </td>
+                        <td>
+                          <BodyDiffDetails label="request" diff={diff.request} />
+                          <BodyDiffDetails label="response" diff={diff.response} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <Card>
+            <SectionHeading
+              title="Regression history"
+              subtitle="Pin aggregate snapshots across multiple captures. This is the multi-capture baseline; the active baseline above powers request-level diffs."
+              icon="chart"
+              actions={
+                baselineDocument && baselineAnalysis ? (
+                  <button
+                    type="button"
+                    className="button button-quiet button-sm"
+                    onClick={() => void snapshots.add(baselineDocument, baselineAnalysis, `${baselineDocument.fileName} (baseline)`)}
+                  >
+                    Pin baseline
+                  </button>
+                ) : null
+              }
+            />
+            <SnapshotHistory
+              snapshots={snapshots.snapshots}
+              loading={snapshots.loading}
+              error={snapshots.error}
+              onAdd={() => void snapshots.add(currentDocument, currentAnalysis, currentDocument.fileName)}
+              addLabel="Pin current capture"
+              addDisabled={snapshots.loading}
+              onRemove={(id) => void snapshots.remove(id)}
+              onClear={() => {
+                if (window.confirm('Clear all local regression snapshots? This cannot be undone.')) {
+                  void snapshots.clear()
+                }
+              }}
+            />
+          </Card>
 
           <div className="compare-grid">
             <Card>

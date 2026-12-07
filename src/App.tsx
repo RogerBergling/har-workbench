@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHarWorkspace } from './hooks/useHarWorkspace'
 import { useTheme } from './hooks/useTheme'
-import { analyzeHar } from './lib/analysis/analyze'
+import { useAccessibleScrollRegions } from './hooks/useAccessibleScrollRegions'
+
 import { CompareView } from './components/CompareView'
 import { CriticalPathView } from './components/CriticalPathView'
 import { SimulatorsView } from './components/SimulatorsView'
 import { ProtocolsView } from './components/ProtocolsView'
+import { WorkspaceView } from './components/WorkspaceView'
+import { useWorkspace } from './hooks/useWorkspace'
+import { useSnapshots } from './hooks/useSnapshots'
+import {
+  EMPTY_SCHEMA_LIBRARY,
+  addSchema,
+  loadSchemaFromText,
+  type SchemaKind,
+  type SchemaLibrary,
+} from './lib/schema'
 import { DEMO_FILE_NAME, DEMO_HAR_JSON } from './demo/demoHar'
 import { formatBytes, formatNumber } from './lib/format'
 import type { TabId } from './uiTypes'
@@ -32,6 +43,7 @@ const TAB_ICONS: Record<TabId, IconName> = {
   simulators: 'sliders',
   protocols: 'terminal',
   statistics: 'chart',
+  workspace: 'book',
   compare: 'layers',
 }
 
@@ -40,25 +52,43 @@ export default function App(): React.ReactElement {
   const baseline = useHarWorkspace()
   const resetBaseline = baseline.reset
   const { theme, toggleTheme } = useTheme()
+  useAccessibleScrollRegions()
   const [tab, setTab] = useState<TabId>('overview')
   const [selectedEntryId, setSelectedEntryId] = useState<number | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [focusSignal, setFocusSignal] = useState(0)
   const [revealSensitive, setRevealSensitive] = useState(false)
+  const [schemas, setSchemas] = useState<SchemaLibrary>(EMPTY_SCHEMA_LIBRARY)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const previousDocument = useRef<string | null>(null)
 
   const document = state.status === 'ready' ? state.document : null
-  const analysis = useMemo(
-    () => (document ? analyzeHar(document) : null),
-    [document],
-  )
-  const baselineDocument =
-    baseline.state.status === 'ready' ? baseline.state.document : null
-  const baselineAnalysis = useMemo(
-    () => (baselineDocument ? analyzeHar(baselineDocument) : null),
-    [baselineDocument],
-  )
+  const analysis = state.status === 'ready' ? state.analysis : null
+  const baselineAnalysis =
+    baseline.state.status === 'ready' ? baseline.state.analysis : null
+  const workspace = useWorkspace(document)
+  const snapshots = useSnapshots()
+
+  const loadSchema = useCallback(async (file: File): Promise<void> => {
+    try {
+      const text = await file.text()
+      const result = await loadSchemaFromText(file.name, text)
+      setSchemas((current) => addSchema(current, result.schema))
+    } catch (error) {
+      setSchemas((current) => ({
+        ...current,
+        error: error instanceof Error ? error.message : 'Could not load the schema.',
+      }))
+    }
+  }, [])
+
+  const clearSchema = useCallback((kind: SchemaKind): void => {
+    setSchemas((current) => ({
+      ...current,
+      [kind]: null,
+      error: null,
+    }))
+  }, [])
   const selectedEntry =
     document && selectedEntryId !== null
       ? document.entries.find((entry) => entry.id === selectedEntryId) ?? null
@@ -232,6 +262,7 @@ export default function App(): React.ReactElement {
         ref={fileInputRef}
         type="file"
         className="visually-hidden"
+        aria-label="Open HAR, JSON or ZIP capture"
         accept=".har,.json,.zip,.har.zip,application/json,application/zip"
         onChange={(event) => {
           const file = event.target.files?.[0]
@@ -270,6 +301,9 @@ export default function App(): React.ReactElement {
                 analysis={analysis}
                 onOpenEntry={setSelectedEntryId}
                 focusSignal={focusSignal}
+                savedViews={workspace.payload?.savedViews ?? []}
+                onSaveView={workspace.status === 'ready' ? workspace.saveSavedView : undefined}
+                onDeleteView={workspace.status === 'ready' ? workspace.deleteSavedView : undefined}
               />
             ) : null}
             {tab === 'waterfall' ? (
@@ -302,10 +336,22 @@ export default function App(): React.ReactElement {
                 document={document}
                 onOpenEntry={setSelectedEntryId}
                 revealSensitive={revealSensitive}
+                schemas={schemas}
+                onLoadSchema={loadSchema}
+                onClearSchema={clearSchema}
               />
             ) : null}
             {tab === 'statistics' ? (
               <StatisticsView analysis={analysis} onExport={() => setExportOpen(true)} />
+            ) : null}
+            {tab === 'workspace' ? (
+              <WorkspaceView
+                document={document}
+                analysis={analysis}
+                workspace={workspace}
+                snapshots={snapshots}
+                onOpenEntry={setSelectedEntryId}
+              />
             ) : null}
             {tab === 'compare' ? (
               <CompareView
@@ -316,6 +362,7 @@ export default function App(): React.ReactElement {
                 onLoadBaseline={baseline.loadFile}
                 onResetBaseline={baseline.reset}
                 onOpenEntry={setSelectedEntryId}
+                snapshots={snapshots}
               />
             ) : null}
           </>
@@ -326,7 +373,7 @@ export default function App(): React.ReactElement {
         <footer className="app-footer">
           <span><Icon name="lock" size={13} /> Parsed and analyzed locally in this tab.</span>
           <span>Findings are heuristics · verify against server telemetry before changing production.</span>
-          <span className="mono">v0.1.0</span>
+          <span className="mono">v1.0.0</span>
         </footer>
       ) : null}
 
@@ -338,6 +385,21 @@ export default function App(): React.ReactElement {
           onClose={closeDetail}
           revealSensitive={revealSensitive}
           onRevealSensitiveChange={setRevealSensitive}
+          annotation={selectedEntry ? workspace.payload?.annotations[String(selectedEntry.id)] ?? '' : ''}
+          annotationDisabled={workspace.status !== 'ready' || !workspace.payload}
+          annotationMessage={
+            workspace.status === 'locked'
+              ? 'Unlock the workspace to edit notes.'
+              : workspace.status === 'unavailable'
+                ? 'Local workspace storage is unavailable.'
+                : undefined
+          }
+          onSaveAnnotation={
+            selectedEntry && workspace.status === 'ready'
+              ? (text) => workspace.saveAnnotation(selectedEntry.id, text)
+              : undefined
+          }
+          schemas={schemas}
         />
       ) : null}
       {document && analysis ? (

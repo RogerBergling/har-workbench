@@ -365,7 +365,7 @@ export interface ParseWarning {
 }
 
 export interface ParseProgress {
-  stage: 'reading' | 'parsing' | 'normalizing' | 'finishing'
+  stage: 'reading' | 'parsing' | 'normalizing' | 'analyzing' | 'finishing'
   message: string
   percent: number
 }

@@ -133,7 +133,9 @@ export function LoadScreen({
                     ? 'Parsing JSON (this can take a moment on large captures)'
                     : state.progress.stage === 'normalizing'
                       ? 'Normalizing entries, timings, cookies and bodies'
-                      : 'Building the analysis workspace'}
+                      : state.progress.stage === 'analyzing'
+                        ? 'Running statistics, diagnostics and security scans in the worker'
+                        : 'Building the analysis workspace'}
               </div>
               <button type="button" className="button button-quiet" onClick={onReset}>
                 Cancel
@@ -198,6 +200,7 @@ export function LoadScreen({
             ref={inputRef}
             type="file"
             className="visually-hidden"
+            aria-label="Open HAR, JSON or ZIP capture"
             accept=".har,.json,.zip,.har.zip,application/json,application/zip"
             onChange={(event) => {
               const file = event.target.files?.[0]

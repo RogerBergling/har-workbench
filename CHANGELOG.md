@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to HAR Workbench are documented here. This project follows
+[Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-07
+
+First production-oriented local-first release.
+
+### Added
+
+- HAR compare/diff against a baseline with request matching, timing/size/status
+  deltas, added/removed requests, finding deltas and JSON structural body diffs.
+- Critical-path view with initiator dependency tree, longest chains, render-blocker
+  heuristics, third-party impact and connection reuse analysis.
+- Browser simulators for CORS, CSP, cookie-jar replay and cache policy.
+- Protocol inspectors for GraphQL, gRPC, SSE, WebSockets and binary payloads.
+- Schema-assisted inspection: local protobuf `.proto` decoding, GraphQL SDL
+  validation and OpenAPI path/parameter matching.
+- Streaming HAR import and ZIP extraction. Limits raised to 2 GiB streamed HAR,
+  1 GiB ZIP and 500,000 entries.
+- Local investigation workspaces in IndexedDB with notes, tags, request
+  annotations, saved request-filter views, optional AES-GCM passphrase encryption
+  and 90-day aggregate regression snapshots.
+- Redaction policy profiles, change audit, redacted JSON preview and SHA-256
+  audit manifests.
+- Session-only global unmasked inspection mode; safe exports remain redacted.
+- GitHub Actions browser E2E (Chromium, Firefox, WebKit), axe WCAG 2 A/AA checks,
+  HAR/ZIP/streaming fuzz corpus, synthetic benchmark, Trivy image scan and
+  cosign keyless signing.
+- MIT license.
+
+### Changed
+
+- Analysis and export generation run in Web Workers rather than the main thread.
+- Docker base images are pinned by digest.
+- Architecture, diagnostics, deployment and privacy documentation updated for
+  the new limits and workflows.
+
+### Known limitations
+
+- gRPC/protobuf decoding requires a matching local `.proto`; msgpack and
+  schema-less protobuf field names are not decoded.
+- CORS/CSP/cookie/cache simulators are explanatory heuristics, not a real
+  browser or server replay.
+- Secret/PII detection is pattern-based and best-effort.
+- The app has no accounts, tenancy or server-side audit; put authentication and
+  TLS at a reverse proxy before sharing a deployment.
+- No license was previously declared; 1.0.0 adds MIT licensing.

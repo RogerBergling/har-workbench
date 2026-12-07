@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { HarParseError, parseHarFile } from '../lib/har/parse'
 import type { HarDocument, ParseProgress } from '../lib/har/types'
 import { MAX_ARCHIVE_BYTES, MAX_FILE_BYTES } from '../lib/har/types'
+import { analyzeHar } from '../lib/analysis/analyze'
+import type { Analysis } from '../lib/analysis/types'
 
 export type HarWorkspaceState =
   | { status: 'idle' }
@@ -20,6 +22,7 @@ export type HarWorkspaceState =
   | {
       status: 'ready'
       document: HarDocument
+      analysis: Analysis
     }
 
 interface WorkerProgressMessage {
@@ -31,6 +34,7 @@ interface WorkerResultMessage {
   type: 'result'
   requestId: number
   document: HarDocument
+  analysis: Analysis
 }
 interface WorkerErrorMessage {
   type: 'error'
@@ -85,7 +89,19 @@ export function useHarWorkspace(): {
           },
         )
         if (requestIdRef.current !== requestId) return
-        setState({ status: 'ready', document })
+        setState({
+          status: 'loading',
+          fileName: file.name,
+          fileSize: file.size,
+          progress: {
+            stage: 'analyzing',
+            message: 'Running statistics, diagnostics and security scans',
+            percent: 94,
+          },
+        })
+        const analysis = analyzeHar(document)
+        if (requestIdRef.current !== requestId) return
+        setState({ status: 'ready', document, analysis })
       } catch (error) {
         if (requestIdRef.current !== requestId) return
         const code = error instanceof HarParseError ? error.code : 'PARSE_FAILED'
@@ -153,7 +169,11 @@ export function useHarWorkspace(): {
         }
         if (message.type === 'result') {
           terminateWorker()
-          setState({ status: 'ready', document: message.document })
+          setState({
+            status: 'ready',
+            document: message.document,
+            analysis: message.analysis,
+          })
           return
         }
         terminateWorker()

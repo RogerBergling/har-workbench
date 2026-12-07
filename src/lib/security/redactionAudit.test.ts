@@ -38,12 +38,65 @@ describe('redaction auditing', () => {
     expect(auditSummary(audit)).toContain('headers removed')
   })
 
-  it('exposes strict and balanced profiles and detects custom options', () => {
+  it('exposes strict, balanced and internal profiles and detects custom options', () => {
     const strict = REDACTION_PROFILES.find((profile) => profile.id === 'strict')
+    const internal = REDACTION_PROFILES.find((profile) => profile.id === 'internal')
     expect(strict?.options.removeBodies).toBe(true)
     expect(strict?.options.anonymizeHosts).toBe(true)
+    expect(internal?.options.maskPersonalData).toBe(false)
     expect(profileFor({ ...DEFAULT_REDACTION_OPTIONS })).toBe('balanced')
     expect(profileFor({ ...DEFAULT_REDACTION_OPTIONS, removeBodies: true })).toBe('custom')
+    expect(profileFor({ ...DEFAULT_REDACTION_OPTIONS, maskPersonalData: false, anonymizeHosts: false, stripServerIps: false })).toBe('internal')
+  })
+
+  it('reports an empty audit when no data would change', async () => {
+    const document = await parseHar(
+      makeRawHar([
+        makeRawEntry({
+          requestHeaders: [],
+          requestCookies: [],
+          responseCookies: [],
+          responseText: '{"safe":"yes"}',
+          url: 'https://example.com/',
+        }),
+      ]),
+    )
+    const audit = auditRedaction(document, {
+      removeAuthHeaders: false,
+      removeCookies: false,
+      redactQueryValues: false,
+      removeBodies: false,
+      maskBodySecrets: false,
+      maskPersonalData: false,
+      anonymizeHosts: false,
+      stripServerIps: false,
+    })
+    expect(audit.counts.headersRemoved).toBe(0)
+    expect(audit.counts.cookiesRemoved).toBe(0)
+    expect(audit.counts.queryValuesRedacted).toBe(0)
+    expect(audit.counts.bodiesRedacted).toBe(0)
+    expect(audit.changes).toHaveLength(0)
+  })
+
+  it('reports strict body and host changes', async () => {
+    const document = await parseHar(
+      makeRawHar([
+        makeRawEntry({
+          url: 'https://api.example.com/path?token=x',
+          requestPostData: { mimeType: 'application/json', text: '{"x":1}' },
+          responseText: '{"y":2}',
+          serverIPAddress: '203.0.113.10',
+        }),
+      ]),
+    )
+    const audit = auditRedaction(document, {
+      ...DEFAULT_REDACTION_OPTIONS,
+      removeBodies: true,
+      anonymizeHosts: true,
+    })
+    expect(audit.counts.bodiesRemoved).toBeGreaterThan(0)
+    expect(audit.counts.hostsAnonymized).toBe(1)
+    expect(audit.changes.some((change) => change.action === 'anonymized')).toBe(true)
   })
 
   it('hashes the redacted output for an audit manifest', async () => {

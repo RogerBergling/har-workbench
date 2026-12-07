@@ -1,0 +1,31 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": { "name": "corpus", "version": "1" },
+    "entries": [
+      null,
+      { "startedDateTime": "not-a-date", "request": {}, "response": {} },
+      {
+        "startedDateTime": "2026-01-01T00:00:00.000Z",
+        "time": -1,
+        "request": {
+          "method": 42,
+          "url": "::::not a url",
+          "headers": "not an array",
+          "headersSize": -5,
+          "bodySize": -1
+        },
+        "response": {
+          "status": 0,
+          "headers": [{ "name": null, "value": {} }],
+          "content": { "size": -10, "mimeType": null, "text": 42 },
+          "headersSize": -1,
+          "bodySize": -1,
+          "_error": "net::ERR_CONNECTION_RESET"
+        },
+        "timings": { "send": -1, "wait": 100 },
+        "serverIPAddress": 123
+      }
+    ]
+  }
+}

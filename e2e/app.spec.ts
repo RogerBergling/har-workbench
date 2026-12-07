@@ -1,0 +1,122 @@
+import { test, expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+const fullJwt =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTQ3MTEiLCJleHAiOjE2MDAwMDAwMDAsImlzcyI6Imh0dHBzOi8vYXV0aC5oYXJib3IudGVzdCJ9.demo-signature-not-valid'
+
+async function a11y(page: Page, label: string): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze()
+  expect(results.violations, `${label} accessibility violations`).toEqual([])
+}
+
+test.describe('HAR Workbench', () => {
+  test('loads the demo and navigates all analysis surfaces', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: /Read the story/i })).toBeVisible()
+    await expect(page.getByText(/No upload/i).first()).toBeVisible()
+    await a11y(page, 'landing')
+
+    await page.getByRole('button', { name: /Explore the demo capture/i }).click()
+    await expect(page.locator('.capture-title')).toContainText('har-workbench-demo.har')
+    await expect(page.locator('.metric-grid')).toBeVisible()
+    await a11y(page, 'overview')
+
+    for (const tab of ['Requests', 'Waterfall', 'Critical path', 'Diagnostics', 'Security', 'Simulators', 'Protocols', 'Statistics', 'Workspace', 'Compare']) {
+      await page.getByRole('button', { name: tab, exact: true }).click()
+      await expect(page.locator('#main-content h1')).toBeVisible()
+      await a11y(page, tab)
+    }
+  })
+
+  test('opens request details and respects masked/unmasked secret modes', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Explore the demo capture/i }).click()
+    await page.getByRole('button', { name: 'Requests', exact: true }).click()
+    await page.locator('.request-row').filter({ hasText: '/v1/session' }).first().click()
+    await expect(page.locator('.request-drawer')).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Security' }).click()
+    await expect(page.locator('.request-drawer')).toContainText('Sensitive detections in this request')
+    const drawer = page.locator('.request-drawer')
+    const maskedText = await drawer.innerText()
+    expect(maskedText).not.toContain(fullJwt)
+
+    await drawer.getByRole('button', { name: 'Reveal secrets', exact: true }).click()
+    await expect(drawer).toContainText(fullJwt)
+    await expect(drawer).toContainText('jane.doe@example.com')
+  })
+
+  test('downloads a redacted HAR with no demo secrets', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Explore the demo capture/i }).click()
+    await page.getByRole('button', { name: 'Safe export', exact: true }).click()
+    await expect(page.locator('.modal-panel')).toBeVisible()
+    const downloadPromise = page.waitForEvent('download')
+    await page.locator('.modal-panel').getByRole('button', { name: 'Download redacted HAR', exact: true }).click()
+    const download = await downloadPromise
+    const path = await download.path()
+    expect(path).toBeTruthy()
+    const { readFile } = await import('node:fs/promises')
+    const text = await readFile(path!, 'utf8')
+    expect(text).not.toContain('jane.doe@example.com')
+    expect(text).not.toContain('sess_7f3c1a9e8b2d4f60')
+    expect(text).not.toContain(fullJwt)
+    expect(text).toContain('[redacted]')
+  })
+
+  test('encrypts, locks and unlocks a local workspace note', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Explore the demo capture/i }).click()
+    await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible()
+    const notes = page.getByLabel('Notes')
+    await notes.fill('Synthetic workspace note for E2E.')
+    await page.getByPlaceholder('Leave empty to keep plaintext').fill('correct-horse-battery')
+    await page.getByLabel('Confirm passphrase').fill('correct-horse-battery')
+    await page.getByRole('button', { name: 'Save encrypted', exact: true }).click()
+    await expect(page.getByText('encrypted', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Lock now', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'This workspace is encrypted' })).toBeVisible()
+    await page.getByLabel('Workspace passphrase').fill('correct-horse-battery')
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click()
+    await expect(page.getByLabel('Notes')).toHaveValue('Synthetic workspace note for E2E.')
+
+    await page.getByLabel('Snapshot label').fill('Synthetic baseline')
+    await page.getByRole('button', { name: 'Pin current capture', exact: true }).click()
+    await expect(page.locator('.snapshot-table')).toContainText('Synthetic baseline')
+
+    await page.getByRole('button', { name: 'Requests', exact: true }).click()
+    await page.getByLabel('Search requests').fill('session')
+    await page.getByLabel('Saved view name').fill('Session requests')
+    await page.getByRole('button', { name: 'Save view', exact: true }).click()
+    await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
+    await expect(page.getByLabel('Search requests')).toHaveValue('')
+    await page.getByRole('button', { name: 'Session requests', exact: true }).click()
+    await expect(page.getByLabel('Search requests')).toHaveValue('session')
+  })
+
+  test('loads a local .proto schema in the protocol lab', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Explore the demo capture/i }).click()
+    await page.getByRole('button', { name: 'Protocols', exact: true }).click()
+    await page.locator('input[type="file"][accept*=".proto"]').setInputFiles('e2e/fixtures/shop.proto')
+    await expect(page.getByText('shop.proto', { exact: true })).toBeVisible()
+    await expect(page.getByText(/protobuf · 2 service/)).toBeVisible()
+  })
+
+  test('mobile navigation remains within the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await page.getByRole('button', { name: /Explore the demo capture/i }).click()
+    await expect(page.locator('.capture-title')).toBeVisible()
+    const widths = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }))
+    expect(widths.scrollWidth).toBeLessThanOrEqual(widths.clientWidth)
+    await page.getByRole('button', { name: 'Critical path', exact: true }).click()
+    await expect(page.locator('.dep-tree')).toBeVisible()
+  })
+})

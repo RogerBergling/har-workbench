@@ -1,6 +1,13 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { HarDocument } from '../lib/har/types'
 import { analyzeProtocols } from '../lib/protocols'
+import {
+  matchOpenApi,
+  validateGraphQlQuery,
+  type GraphQlValidation,
+  type SchemaKind,
+  type SchemaLibrary,
+} from '../lib/schema'
 import { formatBytes, formatDuration, formatNumber } from '../lib/format'
 import { safeParseUrl, sanitizeUrlForReport } from '../lib/url'
 import { DEFAULT_REDACTION_OPTIONS, redactText } from '../lib/security/redact'
@@ -11,14 +18,50 @@ export function ProtocolsView({
   document,
   onOpenEntry,
   revealSensitive,
+  schemas,
+  onLoadSchema,
+  onClearSchema,
 }: {
   document: HarDocument
   onOpenEntry: (id: number) => void
   revealSensitive: boolean
+  schemas: SchemaLibrary
+  onLoadSchema: (file: File) => Promise<void>
+  onClearSchema: (kind: SchemaKind) => void
 }): React.ReactElement {
   const protocols = useMemo(() => analyzeProtocols(document.entries), [document.entries])
   const graphQlErrors = protocols.graphql.filter((operation) => operation.responseErrors > 0).length
   const grpcErrors = protocols.grpc.filter((call) => call.grpcStatus && call.grpcStatus !== '0').length
+  const schemaInputRef = useRef<HTMLInputElement>(null)
+  const [schemaBusy, setSchemaBusy] = useState(false)
+  const [schemaError, setSchemaError] = useState<string | null>(null)
+  const [graphqlValidation, setGraphqlValidation] = useState<Record<number, GraphQlValidation>>({})
+
+  useEffect(() => {
+    if (!schemas.graphql || protocols.graphql.length === 0) return
+    let cancelled = false
+    const schema = schemas.graphql
+    void Promise.all(
+      protocols.graphql.slice(0, 100).map(async (operation) => {
+        const result = await validateGraphQlQuery(schema, operation.query)
+        return [operation.entryId, result] as const
+      }),
+    ).then((entries) => {
+      if (!cancelled) setGraphqlValidation(Object.fromEntries(entries))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [schemas.graphql, protocols.graphql])
+
+  const openApiMatches = useMemo(() => {
+    if (!schemas.openapi) return []
+    return document.entries
+      .map((entry) => ({ entry, match: matchOpenApi(schemas.openapi!, entry) }))
+      .filter((item): item is { entry: (typeof document.entries)[number]; match: NonNullable<ReturnType<typeof matchOpenApi>> } => Boolean(item.match))
+  }, [schemas.openapi, document])
+
+  const loadedSchemaCount = Number(Boolean(schemas.proto)) + Number(Boolean(schemas.graphql)) + Number(Boolean(schemas.openapi))
 
   return (
     <div className="view-stack">
@@ -38,15 +81,80 @@ export function ProtocolsView({
         <Metric label="gRPC calls" value={formatNumber(protocols.counts.grpc)} sub={`${grpcErrors} non-zero gRPC status`} icon="layers" />
         <Metric label="SSE streams" value={formatNumber(protocols.counts.sse)} sub="text/event-stream responses" icon="activity" />
         <Metric label="WebSocket frames" value={formatNumber(protocols.counts.websocketFrames)} sub={`${protocols.websockets.length} connections`} icon="zap" />
-        <Metric label="Binary payloads" value={formatNumber(protocols.counts.binary)} sub="not decoded without a schema" icon="file" />
+        <Metric label="Binary payloads" value={formatNumber(protocols.counts.binary)} sub="schema-assisted where available" icon="file" />
       </div>
+
+      <Card>
+        <SectionHeading
+          title="Schema-assisted decoding"
+          subtitle="Load local schemas once per session. They are parsed in this tab and never uploaded."
+          icon="code"
+          actions={<Badge tone={loadedSchemaCount > 0 ? 'good' : 'neutral'}>{loadedSchemaCount} loaded</Badge>}
+        />
+        <input
+          ref={schemaInputRef}
+          type="file"
+          className="visually-hidden"
+          accept=".proto,.graphql,.graphqls,.gql,.json,.yaml,.yml"
+          aria-label="Load a protobuf, GraphQL SDL or OpenAPI schema"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (file) {
+              setSchemaBusy(true)
+              setSchemaError(null)
+              void onLoadSchema(file)
+                .catch((error: unknown) => {
+                  setSchemaError(error instanceof Error ? error.message : 'Could not load schema.')
+                })
+                .finally(() => setSchemaBusy(false))
+            }
+            event.target.value = ''
+          }}
+        />
+        <div className="schema-toolbar">
+          <button type="button" className="button button-secondary button-sm" onClick={() => schemaInputRef.current?.click()} disabled={schemaBusy}>
+            <Icon name="upload" size={14} /> {schemaBusy ? 'Parsing schema…' : 'Load schema file'}
+          </button>
+          <span className="muted small">.proto · GraphQL SDL · OpenAPI JSON/YAML · max 2 MB</span>
+        </div>
+        {schemas.error || schemaError ? (
+          <p className="notice notice-warn compact-notice"><Icon name="alert" size={15} /> {schemaError ?? schemas.error}</p>
+        ) : null}
+        <div className="schema-chips">
+          {schemas.proto ? (
+            <span className="schema-chip">
+              <Icon name="layers" size={13} />
+              <strong>{schemas.proto.name}</strong>
+              <small>protobuf · {schemas.proto.services.length} service{schemas.proto.services.length === 1 ? '' : 's'}</small>
+              <button type="button" className="icon-button" aria-label="Clear protobuf schema" onClick={() => onClearSchema('proto')}><Icon name="x" size={13} /></button>
+            </span>
+          ) : null}
+          {schemas.graphql ? (
+            <span className="schema-chip">
+              <Icon name="terminal" size={13} />
+              <strong>{schemas.graphql.name}</strong>
+              <small>GraphQL SDL</small>
+              <button type="button" className="icon-button" aria-label="Clear GraphQL schema" onClick={() => onClearSchema('graphql')}><Icon name="x" size={13} /></button>
+            </span>
+          ) : null}
+          {schemas.openapi ? (
+            <span className="schema-chip">
+              <Icon name="globe" size={13} />
+              <strong>{schemas.openapi.name}</strong>
+              <small>OpenAPI · {openApiMatches.length} matched</small>
+              <button type="button" className="icon-button" aria-label="Clear OpenAPI schema" onClick={() => onClearSchema('openapi')}><Icon name="x" size={13} /></button>
+            </span>
+          ) : null}
+          {loadedSchemaCount === 0 ? <span className="muted small">No schema loaded. GraphQL validation, gRPC field decoding and OpenAPI parameter checks stay disabled.</span> : null}
+        </div>
+      </Card>
 
       <Card>
         <SectionHeading title="GraphQL" subtitle="Detected from JSON body query fields or application/graphql requests." icon="terminal" actions={<Badge tone={graphQlErrors > 0 ? 'warn' : 'good'}>{protocols.graphql.length} operations</Badge>} />
         {protocols.graphql.length === 0 ? <p className="muted">No GraphQL operations detected.</p> : (
           <div className="table-scroll table-tall">
             <table className="data-table">
-              <thead><tr><th>Operation</th><th>Name</th><th>Request</th><th>Status</th><th className="numeric">Vars</th><th className="numeric">Query chars</th><th className="numeric">Errors</th><th className="numeric">Time</th></tr></thead>
+              <thead><tr><th>Operation</th><th>Name</th><th>Request</th><th>Status</th><th>Schema</th><th className="numeric">Vars</th><th className="numeric">Query chars</th><th className="numeric">Errors</th><th className="numeric">Time</th></tr></thead>
               <tbody>
                 {protocols.graphql.slice(0, 300).map((operation) => (
                   <tr key={operation.entryId}>
@@ -59,6 +167,17 @@ export function ProtocolsView({
                       </button>
                     </td>
                     <td><StatusBadge status={operation.status} /></td>
+                    <td>
+                      {schemas.graphql ? (
+                        graphqlValidation[operation.entryId] ? (
+                          <span title={graphqlValidation[operation.entryId]?.errors.join('\n')}>
+                            <Badge tone={graphqlValidation[operation.entryId]?.valid ? 'good' : 'bad'}>
+                              {graphqlValidation[operation.entryId]?.valid ? 'valid' : 'invalid'}
+                            </Badge>
+                          </span>
+                        ) : <span className="muted small">checking…</span>
+                      ) : <span className="muted">—</span>}
+                    </td>
                     <td className="numeric mono">{operation.hasVariables ? 'yes' : 'no'}</td>
                     <td className="numeric mono">{formatNumber(operation.queryLength)}</td>
                     <td className={`numeric mono ${operation.responseErrors > 0 ? 'delta-bad' : ''}`}>{operation.responseErrors}</td>
@@ -91,8 +210,42 @@ export function ProtocolsView({
               </table>
             </div>
           )}
-          <p className="muted small">Protobuf bodies are not decoded because the HAR does not contain the schema. Safe binary preview is available in request details.</p>
+          <p className="muted small">
+            {schemas.proto
+              ? 'Protobuf schema loaded. Open a gRPC request and enable Reveal secrets to decode request/response fields.'
+              : 'Load a .proto schema above, then open a gRPC request and enable Reveal secrets to decode protobuf fields.'}
+            {' '}Safe binary preview is available in request details.
+          </p>
       </Card>
+
+      {schemas.openapi ? (
+        <Card>
+          <SectionHeading
+            title="OpenAPI matches"
+            subtitle="Captured requests matched to loaded OpenAPI path/method templates; required query/header parameters are checked."
+            icon="globe"
+            actions={<Badge tone={openApiMatches.some((item) => item.match.missingRequired.length > 0) ? 'warn' : 'good'}>{openApiMatches.length} matched</Badge>}
+          />
+          {openApiMatches.length === 0 ? <p className="muted">No captured request matched the OpenAPI paths.</p> : (
+            <div className="table-scroll table-tall">
+              <table className="data-table">
+                <thead><tr><th>Method</th><th>OpenAPI path</th><th>Operation</th><th>Request</th><th>Missing required</th></tr></thead>
+                <tbody>
+                  {openApiMatches.slice(0, 200).map(({ entry, match }) => (
+                    <tr key={entry.id}>
+                      <td><Badge tone="neutral">{match.method}</Badge></td>
+                      <td className="mono small">{match.path}</td>
+                      <td><button type="button" className="table-link" onClick={() => onOpenEntry(entry.id)}>{match.operationId ?? match.summary ?? '—'}</button></td>
+                      <td className="mono small" title={entry.url}>{sanitizeUrlForReport(entry.url)}</td>
+                      <td>{match.missingRequired.length > 0 ? <span className="delta-bad small">{match.missingRequired.join(', ')}</span> : <Badge tone="good">complete</Badge>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      ) : null}
 
       <Card>
           <SectionHeading title="WebSockets" subtitle="Upgrade connections and captured frame summaries." icon="zap" />

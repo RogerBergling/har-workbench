@@ -1,0 +1,35 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": { "name": "corpus", "version": "1" },
+    "entries": [
+      {
+        "startedDateTime": "2026-01-01T00:00:00.000Z",
+        "time": 42,
+        "request": {
+          "method": "GET",
+          "url": "https://example.com/",
+          "httpVersion": "HTTP/2",
+          "headers": [{ "name": "Accept", "value": "text/html" }],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 100,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/2",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "text/html" }],
+          "content": { "size": 5, "mimeType": "text/html", "text": "hello" },
+          "redirectURL": "",
+          "headersSize": 100,
+          "bodySize": 5
+        },
+        "cache": {},
+        "timings": { "send": 1, "wait": 20, "receive": 5 }
+      }
+    ]
+  }
+}

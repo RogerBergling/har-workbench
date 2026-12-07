@@ -7,16 +7,29 @@ the application.
 
 - The selected HAR or ZIP file is read into browser memory.
 - A ZIP is unpacked in the tab; large HAR files are streamed entry-by-entry.
-- It is parsed in a Web Worker and normalized.
-- Analysis, secret/PII detection and redaction happen in the same tab.
-- The file is not persisted, uploaded, indexed, synced or logged by the app.
+- Parsing, normalization and analysis run in a Web Worker.
+- Secret/PII detection, redaction and report generation run in the tab; exports
+  are built in a separate export Worker.
+- The capture file itself is not persisted, uploaded, indexed, synced or logged
+  by the app.
 
 ## What is stored
 
-- `localStorage["har-workbench.theme"]` — `dark` or `light`. Nothing else.
+- `localStorage["har-workbench.theme"]` — `dark` or `light`.
+- IndexedDB `har-workbench` — optional workspace records scoped to a capture:
+  investigation name, tags, notes, per-request annotations and saved request
+  filter views. Workspace records can be AES-GCM encrypted with a passphrase;
+  the passphrase is never stored.
+- IndexedDB also stores aggregate regression snapshots: request count, transfer
+  and content bytes, p95 duration/TTFB, error/cache/third-party rates and score
+  counts. Snapshots are pruned after 90 days.
+- Workspace records and snapshots never contain HAR bodies, headers, cookies or
+  query values. Notes can still contain sensitive text; delete the workspace or
+  clear site data to remove them.
 - No cookies are set by the app.
 - No service worker or cache storage is installed by the app.
-- The loaded capture disappears on reload or “Close capture”.
+- The loaded capture disappears on reload or “Close capture”. Workspace data
+  remains until deleted.
 
 ## Network activity
 

@@ -100,6 +100,27 @@ jobs:
           provenance: mode=max
           sbom: true
 
+      - name: Scan published image for critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          format: table
+          vuln-type: os,library
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign the published image
+        env:
+          COSIGN_EXPERIMENTAL: '1'
+        run: cosign sign --yes "${REGISTRY}/${IMAGE_NAME}@${{ steps.build.outputs.digest }}"
+
       - name: Write job summary
         run: |
           {
@@ -108,6 +129,8 @@ jobs:
             echo "- Image: \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}\`"
             echo "- Digest: \`${{ steps.build.outputs.digest }}\`"
             echo "- Platforms: \`linux/amd64\`, \`linux/arm64\`"
+            echo "- Critical vulnerability scan: passed"
+            echo "- Signature: cosign keyless"
             echo "- Tags:"
             echo '```'
             echo "${{ steps.meta.outputs.tags }}"

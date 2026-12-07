@@ -11,6 +11,7 @@ import { getHeaderValue, parseAuthScheme } from '../lib/http'
 import { statusAdvice } from '../lib/statusCodes'
 import { maskUrlSecrets, safeExternalHref } from '../lib/url'
 import { analyzeProtocols, binaryPreview } from '../lib/protocols'
+import { decodeGrpcEntry, type GrpcDecoded, type SchemaLibrary } from '../lib/schema'
 import {
   Badge,
   CategoryBadge,
@@ -224,16 +225,29 @@ export function RequestDetail({
   onClose,
   revealSensitive,
   onRevealSensitiveChange,
+  annotation = '',
+  annotationDisabled = false,
+  annotationMessage,
+  onSaveAnnotation,
+  schemas,
 }: {
   entry: NormalizedEntry | null
   analysis: Analysis
   onClose: () => void
   revealSensitive: boolean
   onRevealSensitiveChange: (value: boolean) => void
+  annotation?: string
+  annotationDisabled?: boolean
+  annotationMessage?: string
+  onSaveAnnotation?: (text: string) => Promise<void>
+  schemas?: SchemaLibrary | null
 }): React.ReactElement | null {
   const [tab, setTab] = useState<DetailTab>('summary')
   const reveal = revealSensitive
   const [pretty, setPretty] = useState(true)
+  const [note, setNote] = useState(annotation)
+  const [noteState, setNoteState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [grpcDecoded, setGrpcDecoded] = useState<GrpcDecoded | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -280,6 +294,24 @@ export function RequestDetail({
     () => (entry ? binaryPreview(entry.response.content) : null),
     [entry],
   )
+
+  useEffect(() => {
+    if (
+      !entry ||
+      !schemas?.proto ||
+      !revealSensitive ||
+      !entry.response.content.mimeType.toLowerCase().startsWith('application/grpc')
+    ) {
+      return
+    }
+    let cancelled = false
+    void decodeGrpcEntry(entry, schemas.proto).then((decoded) => {
+      if (!cancelled) setGrpcDecoded(decoded)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [entry, schemas?.proto, revealSensitive])
 
   if (!entry) return null
 
@@ -512,6 +544,41 @@ export function RequestDetail({
                   </ul>
                 </div>
               ) : null}
+
+              {onSaveAnnotation ? (
+                <div className="inset-card workspace-note">
+                  <h4><Icon name="book" size={14} /> Workspace note</h4>
+                  <p className="muted small">Stored locally in IndexedDB with the capture workspace. Never uploaded.</p>
+                  <textarea
+                    value={note}
+                    onChange={(event) => {
+                      setNote(event.target.value)
+                      setNoteState('idle')
+                    }}
+                    rows={3}
+                    disabled={annotationDisabled}
+                    placeholder="What did you observe on this request?"
+                    aria-label="Workspace note for this request"
+                  />
+                  <div className="inline-actions">
+                    <button
+                      type="button"
+                      className="button button-secondary button-sm"
+                      disabled={annotationDisabled || noteState === 'saving'}
+                      onClick={() => {
+                        setNoteState('saving')
+                        void onSaveAnnotation(note)
+                          .then(() => setNoteState('saved'))
+                          .catch(() => setNoteState('error'))
+                      }}
+                    >
+                      <Icon name="check" size={14} /> {noteState === 'saving' ? 'Saving…' : noteState === 'saved' ? 'Saved' : 'Save note'}
+                    </button>
+                    {annotationDisabled && annotationMessage ? <span className="muted small">{annotationMessage}</span> : null}
+                    {noteState === 'error' ? <span className="delta-bad small">Could not save note.</span> : null}
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -572,7 +639,29 @@ export function RequestDetail({
                     <span><strong>{grpc.grpcStatus ?? 'missing'}</strong> grpc-status</span>
                     {grpc.grpcMessage ? <span><strong>{grpc.grpcMessage}</strong> message</span> : null}
                   </div>
-                  <p className="muted small">Protobuf payloads are not decoded without a schema.</p>
+                  {schemas?.proto ? (
+                    reveal ? (
+                      grpcDecoded ? (
+                        grpcDecoded.error ? (
+                          <p className="notice notice-warn compact-notice">{grpcDecoded.error}</p>
+                        ) : (
+                          <pre className="code-preview small-code">
+                            {JSON.stringify(
+                              { request: grpcDecoded.request, responses: grpcDecoded.responses },
+                              null,
+                              2,
+                            )}
+                          </pre>
+                        )
+                      ) : (
+                        <p className="muted small">Decoding protobuf fields…</p>
+                      )
+                    ) : (
+                      <p className="muted small">A .proto schema is loaded. Reveal secrets to decode request and response fields.</p>
+                    )
+                  ) : (
+                    <p className="muted small">Protobuf payloads are not decoded without a schema. Load a .proto file in Protocols.</p>
+                  )}
                 </div>
               ) : null}
               <div className="detail-section-head">

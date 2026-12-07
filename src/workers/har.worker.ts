@@ -1,6 +1,8 @@
 import { HarParseError, parseHarFile } from '../lib/har/parse'
 import type { HarDocument, ParseProgress } from '../lib/har/types'
 import { MAX_ARCHIVE_BYTES } from '../lib/har/types'
+import { analyzeHar } from '../lib/analysis/analyze'
+import type { Analysis } from '../lib/analysis/types'
 import { extractHarFromZip, isZipFile, ZipError } from '../lib/zip'
 
 interface ParseRequest {
@@ -11,7 +13,7 @@ interface ParseRequest {
 
 type WorkerResponse =
   | { type: 'progress'; requestId: number; progress: ParseProgress }
-  | { type: 'result'; requestId: number; document: HarDocument }
+  | { type: 'result'; requestId: number; document: HarDocument; analysis: Analysis }
   | { type: 'error'; requestId: number; code: string; message: string }
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
@@ -49,7 +51,13 @@ scope.onmessage = (event: MessageEvent<ParseRequest>) => {
         },
         progress,
       )
-      scope.postMessage({ type: 'result', requestId, document } satisfies WorkerResponse)
+      progress({
+        stage: 'analyzing',
+        message: 'Running statistics, diagnostics and security scans',
+        percent: 94,
+      })
+      const analysis = analyzeHar(document)
+      scope.postMessage({ type: 'result', requestId, document, analysis } satisfies WorkerResponse)
     } catch (error) {
       const code =
         error instanceof HarParseError

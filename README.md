@@ -1,6 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
+**Version 1.0.0** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -27,8 +28,8 @@ to a server, hide the important numbers, or ignore the security exposure.
 
 HAR Workbench is opinionated:
 
-- **The file never leaves the tab.** Parsing happens in a Web Worker; analysis
-  and redaction happen on the main thread.
+- **The file never leaves the tab.** Parsing, analysis and report/export
+  generation happen in Web Workers; nothing is uploaded.
 - **Every symptom gets an explanation.** Findings state what happened, why it
   matters and what to try next.
 - **Statistics are first-class.** Percentiles, phase timing, cache/compression,
@@ -65,14 +66,31 @@ HAR Workbench is opinionated:
 ### Compare, map and simulate
 
 - **HAR compare/diff** against a baseline: matched requests by method + URL,
-  duration/TTFB/size deltas, status changes, added/removed requests and new or
-  resolved findings.
+  duration/TTFB/size deltas, status changes, added/removed requests, new or
+  resolved findings and JSON-aware request/response body diffs (field paths
+  only, no values).
 - **Critical path** view: initiator dependency tree, longest chains, likely
   render blockers, third-party impact and connection reuse.
 - **Browser simulators** for CORS, CSP, cookie-jar replay and cache policy,
   explaining why a captured request would pass, fail or need revalidation.
 - **Protocol inspectors** for GraphQL, gRPC, SSE, WebSockets and binary payloads,
   including safe hex/ASCII preview of captured binary bodies.
+- **Schema-assisted decoding**, entirely local: load a `.proto` to decode gRPC
+  frames, a GraphQL SDL file to validate captured operations, or an OpenAPI
+  JSON/YAML document to match paths and required parameters.
+- **Regression snapshots** across captures: pin aggregate p95, transfer, cache,
+  error and security metrics and compare them over time without storing bodies.
+
+### Remember locally
+
+- **Workspace** per capture in IndexedDB: investigation name, tags, notes and
+  per-request annotations.
+- **Saved views** for request filter sets, such as “slow third-party XHR”.
+- Optional **AES-GCM encryption** with a passphrase (PBKDF2-derived key). The
+  passphrase is never stored; lock or reload to re-lock.
+- Workspace records contain no HAR bodies, headers, cookies or query values.
+  Aggregate snapshots are pruned after 90 days; workspace data stays until you
+  delete it.
 
 ### Measure
 
@@ -151,6 +169,10 @@ npm test
 npm run test:coverage
 npm run build
 npm run check           # all of the above
+npx playwright install chromium   # once, for browser tests
+npm run test:e2e        # Chromium, Firefox and WebKit in CI
+npm run test:csp        # production CSP with workers and lazy schema chunks
+npm run benchmark       # synthetic 20k-entry parse/analysis benchmark
 ```
 
 The production build is a static SPA in `dist/`. Serve it with any static file
@@ -179,13 +201,20 @@ and SBOM attestations.
 src/
   components/            React views, charts, drawer, dialogs
   demo/                  synthetic demo capture (no real data)
-  hooks/                 worker lifecycle and theme
+  e2e/                   Playwright feature and axe accessibility tests
+  hooks/                 worker lifecycle, workspace, snapshots, theme
   lib/
     har/                 HAR types, normalization, limits
     analysis/            statistics, findings, scores, rule engine
     security/            header/cookie audit, secrets, JWT, redaction
+    workspace/           IndexedDB persistence and AES-GCM workspace crypto
+    schema.ts            local protobuf/GraphQL/OpenAPI decoding helpers
+    bodyDiff.ts          structural JSON request/response diffs
     export.ts            sanitized reports and downloads
-  workers/har.worker.ts  off-main-thread parse
+  workers/
+    har.worker.ts        off-main-thread parse + analysis
+    export.worker.ts     off-main-thread report/redaction generation
+scripts/benchmark.ts     synthetic performance and heap benchmark
 docker/nginx.conf        hardened static server, CSP and cache policy
 compose.yaml             read-only, non-root container
 .github/workflows/       CI, CodeQL, multi-arch GHCR publish

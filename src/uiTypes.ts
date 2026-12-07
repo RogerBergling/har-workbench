@@ -8,6 +8,7 @@ export type TabId =
   | 'simulators'
   | 'protocols'
   | 'statistics'
+  | 'workspace'
   | 'compare'
 
 export const TAB_ORDER: TabId[] = [
@@ -20,6 +21,7 @@ export const TAB_ORDER: TabId[] = [
   'simulators',
   'protocols',
   'statistics',
+  'workspace',
   'compare',
 ]
 
@@ -33,5 +35,6 @@ export const TAB_LABELS: Record<TabId, string> = {
   simulators: 'Simulators',
   protocols: 'Protocols',
   statistics: 'Statistics',
+  workspace: 'Workspace',
   compare: 'Compare',
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_REDACTION_OPTIONS, redactHar } from './redact'
+import {
+  DEFAULT_REDACTION_OPTIONS,
+  redactBody,
+  redactHar,
+  redactText,
+} from './redact'
 import { makeRawEntry, makeRawHar, parseHar } from '../../test/fixtures'
 
 const jwt =
@@ -127,5 +132,108 @@ describe('redactHar', () => {
     const serialized = JSON.stringify(redacted)
     expect(serialized).not.toContain('user:pass')
     expect(serialized).toContain('page=2')
+  })
+
+  it('honors permissive options while still removing URL userinfo', async () => {
+    const document = await parseHar(
+      makeRawHar([
+        makeRawEntry({
+          url: 'https://user:pass@example.com/path?token=query-token',
+          requestHeaders: [
+            { name: 'Authorization', value: 'Bearer header-token' },
+            { name: 'Cookie', value: 'session=cookie-value' },
+          ],
+          requestCookies: [{ name: 'session', value: 'cookie-value' }],
+          responseCookies: [{ name: 'auth', value: 'response-cookie' }],
+          responseHeaders: [{ name: 'Set-Cookie', value: 'auth=response-cookie' }],
+          serverIPAddress: '203.0.113.42',
+        }),
+      ]),
+    )
+    const redacted = redactHar(document, {
+      removeAuthHeaders: false,
+      removeCookies: false,
+      redactQueryValues: false,
+      maskBodySecrets: false,
+      maskPersonalData: false,
+      anonymizeHosts: false,
+      stripServerIps: false,
+    })
+    const text = JSON.stringify(redacted)
+    expect(text).not.toContain('user:pass')
+    expect(text).toContain('header-token')
+    expect(text).toContain('cookie-value')
+    expect(text).toContain('token=%5Bredacted%5D')
+    expect(text).not.toContain('query-token')
+    expect(text).toContain('203.0.113.42')
+  })
+
+  it('redacts JSON and form bodies and removes binary bodies', async () => {
+    const document = await parseHar(
+      makeRawHar([
+        makeRawEntry({
+          requestPostData: {
+            mimeType: 'application/json',
+            text: '{"password":"hunter2","email":"jane@example.com"}',
+          },
+          responseText: '{"token":"ghp_abcdefghijklmnopqrstuvwxyz0123456789"}',
+        }),
+        makeRawEntry({
+          url: 'https://example.com/binary',
+          mimeType: 'image/png',
+          responseText: 'iVBORw0KGgo=',
+          extra: {},
+        }),
+      ]),
+    )
+    const second = document.entries[1]
+    if (second) {
+      second.response.content = {
+        ...second.response.content,
+        encoding: 'base64',
+        text: 'iVBORw0KGgo=',
+        mimeType: 'image/png',
+      }
+    }
+    const redacted = redactHar(document)
+    const text = JSON.stringify(redacted)
+    expect(text).not.toContain('hunter2')
+    expect(text).not.toContain('jane@example.com')
+    expect(text).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789')
+    expect(text).not.toContain('iVBORw0KGgo=')
+  })
+
+  it('redacts text, JSON and form payload helpers directly', () => {
+    expect(redactText('email jane@example.com token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig', DEFAULT_REDACTION_OPTIONS))
+      .not.toContain('jane@example.com')
+    const json = redactBody('{"password":"x","safe":"ok"}', 'application/json', DEFAULT_REDACTION_OPTIONS)
+    expect(json).not.toContain('"x"')
+    expect(json).toContain('"safe":"ok"')
+    const form = redactBody('token=secret&page=2', 'application/x-www-form-urlencoded', DEFAULT_REDACTION_OPTIONS)
+    expect(form).not.toContain('secret')
+    expect(form).toContain('page=2')
+  })
+
+  it('anonymizes page titles and headers containing PII', async () => {
+    const document = await parseHar(
+      makeRawHar(
+        [
+          makeRawEntry({
+            responseHeaders: [{ name: 'X-Contact', value: 'jane@example.com' }],
+          }),
+        ],
+        [
+          {
+            startedDateTime: '2026-01-01T00:00:00.000Z',
+            id: 'page_1',
+            title: 'jane@example.com',
+            pageTimings: {},
+          },
+        ],
+      ),
+    )
+    const serialized = JSON.stringify(redactHar(document))
+    expect(serialized).not.toContain('jane@example.com')
+    expect(serialized).toContain('[redacted-email]')
   })
 })

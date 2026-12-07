@@ -377,6 +377,69 @@
   margin-left: 0.2rem;
 }
 
+.saved-view-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--border);
+}
+
+.saved-view-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-faint);
+  font-size: 0.63rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.saved-view-chip {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-strong);
+}
+
+.saved-view-apply {
+  padding: 0.2rem 0.55rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.saved-view-apply:hover {
+  color: var(--accent);
+}
+
+.saved-view-chip .icon-button {
+  width: 22px;
+  height: 22px;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.saved-view-form {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.saved-view-form input {
+  width: 185px;
+  min-height: 30px;
+  font-size: 0.72rem;
+}
+
 .pagination {
   display: flex;
   align-items: center;

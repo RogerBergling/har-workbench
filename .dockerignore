@@ -18,3 +18,7 @@ README.md
 SECURITY.md
 CONTRIBUTING.md
 compose.yaml
+
+e2e/
+playwright-report/
+test-results/

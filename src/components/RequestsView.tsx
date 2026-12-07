@@ -9,9 +9,13 @@ import {
 } from '../lib/format'
 import { Badge, Card, EmptyPanel, MethodBadge, StatusBadge } from './ui'
 import { Icon } from './Icons'
+import type {
+  SavedView,
+  SavedViewFilters,
+} from '../lib/workspace/types'
 
-type StatusFilter = 'all' | 'errors' | '2xx' | '3xx' | '4xx' | '5xx' | 'failed'
-type SortMode = 'start-asc' | 'duration-desc' | 'size-desc' | 'status-asc' | 'url-asc'
+type StatusFilter = SavedViewFilters['statusFilter']
+type SortMode = SavedViewFilters['sortMode']
 
 const PAGE_SIZE = 100
 
@@ -44,11 +48,17 @@ export function RequestsView({
   analysis,
   onOpenEntry,
   focusSignal,
+  savedViews = [],
+  onSaveView,
+  onDeleteView,
 }: {
   document: HarDocument
   analysis: Analysis
   onOpenEntry: (id: number) => void
   focusSignal: number
+  savedViews?: SavedView[]
+  onSaveView?: (name: string, filters: SavedViewFilters) => Promise<SavedView>
+  onDeleteView?: (id: string) => Promise<void>
 }): React.ReactElement {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -58,6 +68,8 @@ export function RequestsView({
   const [thirdPartyOnly, setThirdPartyOnly] = useState(false)
   const [cachedOnly, setCachedOnly] = useState(false)
   const [slowOnly, setSlowOnly] = useState(false)
+  const [viewName, setViewName] = useState('')
+  const [savedViewError, setSavedViewError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -126,6 +138,41 @@ export function RequestsView({
     '5xx': document.entries.filter((entry) => entry.status >= 500).length,
     failed: document.entries.filter((entry) => entry.status === 0).length,
     errors: document.entries.filter((entry) => entry.failed).length,
+  }
+
+  const currentFilters = (): SavedViewFilters => ({
+    query,
+    statusFilter,
+    typeFilter,
+    pageFilter,
+    sortMode,
+    thirdPartyOnly,
+    cachedOnly,
+    slowOnly,
+  })
+
+  const applyView = (view: SavedView): void => {
+    setQuery(view.filters.query)
+    setStatusFilter(view.filters.statusFilter)
+    setTypeFilter(view.filters.typeFilter)
+    setPageFilter(view.filters.pageFilter)
+    setSortMode(view.filters.sortMode)
+    setThirdPartyOnly(view.filters.thirdPartyOnly)
+    setCachedOnly(view.filters.cachedOnly)
+    setSlowOnly(view.filters.slowOnly)
+    setPage(1)
+    setSavedViewError(null)
+  }
+
+  const saveCurrentView = (): void => {
+    const name = viewName.trim()
+    if (!name || !onSaveView) return
+    setSavedViewError(null)
+    void onSaveView(name, currentFilters())
+      .then(() => setViewName(''))
+      .catch((error: unknown) =>
+        setSavedViewError(error instanceof Error ? error.message : 'Could not save this view.'),
+      )
   }
 
   return (
@@ -214,6 +261,67 @@ export function RequestsView({
             </button>
           ) : null}
         </div>
+        {savedViews.length > 0 || onSaveView ? (
+          <div className="saved-view-row">
+            <span className="saved-view-label"><Icon name="book" size={13} /> Saved views</span>
+            {savedViews.map((view) => (
+              <span className="saved-view-chip" key={view.id}>
+                <button
+                  type="button"
+                  className="saved-view-apply"
+                  onClick={() => applyView(view)}
+                  title={`Apply saved view ${view.name}`}
+                >
+                  {view.name}
+                </button>
+                {onDeleteView ? (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Delete saved view ${view.name}`}
+                    onClick={() => {
+                      if (!window.confirm(`Delete the saved view "${view.name}"?`)) return
+                      void onDeleteView(view.id).catch((error: unknown) =>
+                        setSavedViewError(
+                          error instanceof Error ? error.message : 'Could not delete this view.',
+                        ),
+                      )
+                    }}
+                  >
+                    <Icon name="x" size={11} />
+                  </button>
+                ) : null}
+              </span>
+            ))}
+            {onSaveView ? (
+              <form
+                className="saved-view-form"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  saveCurrentView()
+                }}
+              >
+                <input
+                  type="text"
+                  value={viewName}
+                  onChange={(event) => setViewName(event.target.value)}
+                  placeholder="Name this filter set"
+                  aria-label="Saved view name"
+                />
+                <button
+                  type="submit"
+                  className="button button-quiet button-sm"
+                  disabled={!viewName.trim()}
+                >
+                  Save view
+                </button>
+              </form>
+            ) : null}
+            {savedViewError ? (
+              <span className="delta-bad small" role="status">{savedViewError}</span>
+            ) : null}
+          </div>
+        ) : null}
       </Card>
 
       <Card className="table-card">

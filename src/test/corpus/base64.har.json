@@ -1,0 +1,55 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": { "name": "corpus", "version": "1" },
+    "pages": [
+      {
+        "startedDateTime": "2026-01-01T00:00:00.000Z",
+        "id": "p1",
+        "title": "Base64 page",
+        "pageTimings": { "onLoad": 100 }
+      }
+    ],
+    "entries": [
+      {
+        "pageref": "p1",
+        "startedDateTime": "2026-01-01T00:00:00.000Z",
+        "time": 10,
+        "request": {
+          "method": "POST",
+          "url": "https://example.com/api",
+          "httpVersion": "HTTP/2",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "cookies": [],
+          "queryString": [],
+          "postData": {
+            "mimeType": "application/json",
+            "text": "eyJvayI6dHJ1ZX0=",
+            "encoding": "base64"
+          },
+          "headersSize": 100,
+          "bodySize": 13
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/2",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "application/octet-stream" }],
+          "content": {
+            "size": 4,
+            "mimeType": "application/octet-stream",
+            "text": "AQIDBA==",
+            "encoding": "base64"
+          },
+          "redirectURL": "",
+          "headersSize": 100,
+          "bodySize": 4
+        },
+        "cache": {},
+        "timings": { "send": 1, "wait": 5, "receive": 4 },
+        "_resourceType": "xhr"
+      }
+    ]
+  }
+}

@@ -8,15 +8,9 @@ import {
   auditSummary,
   profileFor,
 } from '../lib/security/redactionAudit'
-import { sha256Hex } from '../lib/hash'
-import {
-  buildAnalysisJson,
-  buildMarkdownReport,
-  buildRequestsCsv,
-  downloadText,
-  redactedHarText,
-  reportBaseName,
-} from '../lib/export'
+import { downloadText, reportBaseName } from '../lib/export'
+import type { ExportKind } from '../lib/exportActions'
+import { useExportEngine } from '../hooks/useExportEngine'
 import { Badge, Modal } from './ui'
 import { Icon } from './Icons'
 
@@ -96,6 +90,7 @@ export function ExportDialog({
   const base = reportBaseName(document)
   const profile = profileFor(options)
   const audit = useMemo(() => auditRedaction(document, options), [document, options])
+  const exportEngine = useExportEngine(document, analysis, open)
   const risky =
     !options.removeAuthHeaders ||
     !options.removeCookies ||
@@ -122,49 +117,23 @@ export function ExportDialog({
       setPreview(null)
       return
     }
-    try {
-      const output = redactedHarText(document, options)
-      setPreview(output.slice(0, 20_000))
-      setNote(
-        output.length > 20_000
-          ? 'Preview truncated to 20,000 characters. The downloaded file contains the full redacted HAR.'
-          : 'Preview generated locally. This is the exact structure that will be downloaded.',
-      )
-    } catch {
-      setNote('The browser could not generate a preview.')
-    }
+    setBusy(true)
+    void exportEngine
+      .run('preview', options)
+      .then((artifact) => {
+        setPreview(artifact.text)
+        setNote('Preview generated in the export worker. The downloaded file contains the full redacted HAR.')
+      })
+      .catch(() => setNote('The browser could not generate a preview.'))
+      .finally(() => setBusy(false))
   }
 
   const downloadManifest = async (): Promise<void> => {
     setBusy(true)
     try {
-      const redacted = redactedHarText(document, options)
-      const hash = await sha256Hex(redacted)
-      const manifest = {
-        schemaVersion: 1,
-        generatedAt: new Date().toISOString(),
-        capture: {
-          fileName: document.fileName,
-          fileSize: document.fileSize,
-          entries: document.entries.length,
-          primaryOrigin: document.primaryOrigin,
-        },
-        policy: { profile, options },
-        summary: audit.counts,
-        changes: audit.changes,
-        redactedHar: {
-          fileName: `${base}-redacted.har`,
-          bytes: new Blob([redacted]).size,
-          sha256: hash,
-        },
-        note: 'Contains field names and counts only. Raw secret values are intentionally excluded.',
-      }
-      downloadText(
-        JSON.stringify(manifest, null, 2),
-        `${base}-redaction-manifest.json`,
-        'application/json',
-      )
-      setNote(`Audit manifest generated. SHA-256 ${hash.slice(0, 20)}…`)
+      const artifact = await exportEngine.run('manifest', options)
+      downloadText(artifact.text, artifact.fileName, artifact.mimeType)
+      setNote(`Audit manifest generated. SHA-256 ${artifact.sha256?.slice(0, 20) ?? ''}…`)
     } catch {
       setNote('The browser could not generate the audit manifest.')
     } finally {
@@ -172,35 +141,32 @@ export function ExportDialog({
     }
   }
 
-  const run = (kind: 'har' | 'json' | 'md' | 'csv'): void => {
+  const run = async (kind: 'har' | 'json' | 'md' | 'csv'): Promise<void> => {
+    const exportKind: ExportKind =
+      kind === 'har'
+        ? 'redacted-har'
+        : kind === 'json'
+          ? 'analysis-json'
+          : kind === 'md'
+            ? 'markdown'
+            : 'csv'
+    setBusy(true)
     try {
-      if (kind === 'har') {
-        downloadText(
-          redactedHarText(document, options),
-          `${base}-redacted.har`,
-          'application/json',
-        )
-        setNote('Redacted HAR generated locally. Review it before sharing.')
-      } else if (kind === 'json') {
-        downloadText(
-          buildAnalysisJson(document, analysis),
-          `${base}-analysis.json`,
-          'application/json',
-        )
-        setNote('Sanitized JSON report generated. It contains no headers, bodies or query values.')
-      } else if (kind === 'md') {
-        downloadText(
-          buildMarkdownReport(document, analysis),
-          `${base}-report.md`,
-          'text/markdown',
-        )
-        setNote('Markdown report generated. It contains no headers, bodies or query values.')
-      } else {
-        downloadText(buildRequestsCsv(document.entries), `${base}-requests.csv`, 'text/csv')
-        setNote('CSV generated. URLs have query values removed, but hostnames remain.')
-      }
+      const artifact = await exportEngine.run(exportKind, options)
+      downloadText(artifact.text, artifact.fileName, artifact.mimeType)
+      setNote(
+        kind === 'har'
+          ? 'Redacted HAR generated in the export worker. Review it before sharing.'
+          : kind === 'json'
+            ? 'Sanitized JSON report generated in the export worker.'
+            : kind === 'md'
+              ? 'Markdown report generated in the export worker.'
+              : 'CSV generated in the export worker. URLs have query values removed.',
+      )
     } catch {
       setNote('The browser could not build this export. Try again with a smaller capture or fewer bodies.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -326,8 +292,8 @@ export function ExportDialog({
             ) : null}
           </div>
 
-          <button type="button" className="button button-primary" onClick={() => run('har')}>
-            <Icon name="download" size={16} /> Download redacted HAR
+          <button type="button" className="button button-primary" onClick={() => void run('har')} disabled={busy}>
+            <Icon name="download" size={16} /> {busy ? 'Working…' : 'Download redacted HAR'}
           </button>
         </section>
 
@@ -339,19 +305,19 @@ export function ExportDialog({
             </div>
           </div>
           <div className="export-grid">
-            <button type="button" className="export-card" onClick={() => run('json')}>
+            <button type="button" className="export-card" onClick={() => void run('json')} disabled={busy}>
               <Icon name="code" size={22} />
               <strong>Analysis JSON</strong>
               <span>Machine-readable findings, scores, distributions, timeline and masked security inventory.</span>
               <small>{base}-analysis.json</small>
             </button>
-            <button type="button" className="export-card" onClick={() => run('md')}>
+            <button type="button" className="export-card" onClick={() => void run('md')} disabled={busy}>
               <Icon name="book" size={22} />
               <strong>Markdown report</strong>
               <span>Human-readable triage summary, top findings, timings, security posture and limitations.</span>
               <small>{base}-report.md</small>
             </button>
-            <button type="button" className="export-card" onClick={() => run('csv')}>
+            <button type="button" className="export-card" onClick={() => void run('csv')} disabled={busy}>
               <Icon name="list" size={22} />
               <strong>Requests CSV</strong>
               <span>One row per request with sanitized URL, status, timings, sizes, cache and party flags.</span>

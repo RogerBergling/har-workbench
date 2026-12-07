@@ -391,6 +391,8 @@ kbd {
 input[type='search'],
 input[type='text'],
 input[type='number'],
+input[type='password'],
+textarea,
 select {
   min-height: 38px;
   border: 1px solid var(--border);
@@ -399,6 +401,12 @@ select {
   color: var(--text);
   padding: 0.4rem 0.65rem;
   font-size: 0.82rem;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 select {

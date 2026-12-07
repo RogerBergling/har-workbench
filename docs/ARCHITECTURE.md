@@ -9,34 +9,37 @@ build is an immutable artifact; the container is only a hardened file server.
 File input / drag-drop
         │
         ▼
-[ Web Worker: lib/har/parse.ts + lib/zip.ts ]
+[ Worker: lib/har/parse.ts + lib/zip.ts + lib/analysis/analyze.ts ]
   detect/extract a .har/.json entry from a ZIP (store/deflate)
   small files: read text, strip BOM, JSON.parse
   large files: stream JSON, capture log.entries incrementally
   validate log.entries (500k cap, 2 GiB stream limit)
   normalize headers/cookies/bodies/timings/sizes
   infer resource types, pages, eTLD+1 party
-  emit HarDocument
+  run statistics, diagnostics and security scans
+  emit { HarDocument, Analysis }
         │ structured clone
         ▼
-[ Main thread: lib/analysis/analyze.ts ]
-  summary + percentiles + size histogram
-  phase statistics + duration/TTFB histograms
-  status/method/type/MIME/protocol distributions
-  cache + compression summaries
-  domains/pages/40-bucket timeline
-  secret/PII/JWT scan (lib/security/secrets.ts)
-  header/cookie/transport audit (lib/security/audit.ts)
-  findings + scores (lib/analysis/rules.ts)
-        │
-        ├── React views (overview, requests, waterfall, diagnostics,
-        │              security, statistics, request drawer)
-        └── sanitized exports / redacted HAR (lib/export.ts,
-                                               lib/security/redact.ts)
+[ Main thread: React views ]
+  overview, requests, waterfall, critical path, diagnostics,
+  security, simulators, protocols, statistics, workspace, compare
+        │ export request
+        ▼
+[ Worker: workers/export.worker.ts ]
+  redacted HAR, preview, JSON/Markdown/CSV reports,
+  redaction audit manifest + SHA-256
+        │ artifact text
+        ▼
+  browser download
+
+Optional local memory (no capture data):
+  IndexedDB workspace notes/tags/annotations/saved views (optionally AES-GCM)
+  IndexedDB aggregate regression snapshots (90-day retention)
 ```
 
 There is no routing dependency. Tabs are local state; a request drawer is a
-portal with focus management.
+portal with focus management. Schema files are parsed lazily in the tab
+(`protobufjs`, `graphql`, `yaml` dynamic chunks) and never leave it.
 
 ## Key modules
 
@@ -48,17 +51,26 @@ portal with focus management.
 | `lib/analysis/stats.ts` | summaries, percentiles, phase/size/timeline statistics |
 | `lib/analysis/rules.ts` | aggregate findings, passed checks and score calculation |
 | `lib/compare.ts` | baseline/current request matching, metric and finding deltas |
+| `lib/bodyDiff.ts` | bounded, path-level structural JSON diff (values omitted) |
 | `lib/critical.ts` | initiator tree, chains, render blockers, third-party and connection analysis |
 | `lib/simulators.ts` | CORS, CSP, cookie-jar and cache simulations |
 | `lib/protocols.ts` | GraphQL/gRPC/SSE/WebSocket detection and binary preview |
+| `lib/schema.ts` | lazy `.proto`/GraphQL SDL/OpenAPI parsing, gRPC decode, validation, path matching |
 | `lib/security/audit.ts` | CSP/HSTS parsing, header coverage, cookie/transport/CORS audit |
 | `lib/security/secrets.ts` | bounded secret/PII scanning and masking |
 | `lib/security/jwt.ts` | claim decoding without signature verification |
 | `lib/security/redact.ts` | HAR reconstruction with configurable redaction |
 | `lib/security/redactionAudit.ts` | profile policies, field-level audit, manifest metadata |
+| `lib/workspace/storage.ts` | IndexedDB workspaces/snapshots, capture keys, retention |
+| `lib/workspace/crypto.ts` | PBKDF2 + AES-GCM workspace encryption and payload validation |
 | `lib/export.ts` | sanitized Markdown/JSON/CSV reports and downloads |
-| `workers/har.worker.ts` | off-main-thread parse with structured progress/errors |
-| `hooks/useHarWorkspace.ts` | worker lifecycle, cancellation, fallback parsing |
+| `lib/exportActions.ts` | worker-safe artifact construction and manifest hashing |
+| `workers/har.worker.ts` | off-main-thread parse + analysis with structured progress/errors |
+| `workers/export.worker.ts` | off-main-thread redaction/report artifact generation |
+| `hooks/useHarWorkspace.ts` | worker lifecycle, cancellation, fallback parsing/analysis |
+| `hooks/useExportEngine.ts` | export worker lifecycle and request/response routing |
+| `hooks/useWorkspace.ts` | workspace hydration, save, encryption lock/unlock, views |
+| `hooks/useSnapshots.ts` | aggregate snapshot list/add/remove/prune client |
 
 ## Trust boundaries
 
@@ -66,13 +78,30 @@ portal with focus management.
    are untrusted strings. React escapes text; HTML is never interpreted.
 2. **The HAR may contain live credentials.** Content is masked in aggregate
    views by default; reveal is local and explicit.
-3. **Third-party libraries are minimal.** Only React/React DOM ship at runtime.
-   Icons and charts are hand-written SVG/CSS.
+3. **Third-party runtime code is limited and lazy.** React/React DOM are the
+   application runtime. Schema inspection adds `protobufjs`, `graphql` and
+   `yaml`, loaded only when the user opens a schema and bundled locally. Icons
+   and charts are hand-written SVG/CSS.
 4. **The network is not part of the app.** Production CSP blocks all connections
    (`connect-src 'none'`). A user-clicked external request URL is a top-level
    navigation, not an application data flow.
 5. **The server is a file server.** Nginx cannot upload, execute, proxy or write
    application data; the root filesystem is read-only.
+6. **Local persistence is optional and scope-limited.** IndexedDB stores only
+   workspace notes/tags/annotations/saved views and aggregate snapshot metrics.
+   It never stores HAR bodies, headers, cookies or query values. Encrypted
+   workspaces use PBKDF2-SHA-256 (150k iterations) + AES-256-GCM; the passphrase
+   is held in memory only and is lost on reload/lock.
+
+## Local persistence
+
+`captureKey()` derives a short stable key from file name, size, entry count and
+first/last entry metadata. It is a convenience identifier, not a security
+boundary. Workspace payloads are validated again after decryption because
+IndexedDB content is untrusted. Aggregate snapshots contain the capture's
+summary/score metrics only and are pruned after 90 days. “Clear all local data”
+and workspace deletion remove these records; browser site-data clearing also
+removes them.
 
 ## Normalization decisions
 
@@ -130,9 +159,13 @@ aid, not a compliance score.
 - Vite 7 + TypeScript 5.9 + React 19.
 - Node 24 LTS in CI and the Docker build (`.nvmrc`).
 - `npm run build` typechecks then emits `dist/` (no source maps).
-- Docker multi-stage: Node build → `nginxinc/nginx-unprivileged` runtime.
-- GitHub Actions: CI + read-only container smoke test, CodeQL, and multi-arch
-  GHCR publishing with provenance/SBOM.
+- Docker multi-stage: Node build → `nginxinc/nginx-unprivileged` runtime, both
+  pinned by digest.
+- GitHub Actions: CI, HAR/ZIP/property fuzz tests, Playwright Chromium/Firefox/
+  WebKit + axe accessibility checks, production-CSP worker/schema smoke test,
+  synthetic benchmark, read-only container smoke test, CodeQL, and multi-arch
+  GHCR publishing with provenance/SBOM, critical Trivy scan and keyless cosign
+  signature.
 
 ## Extending
 
