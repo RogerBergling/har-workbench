@@ -28,7 +28,9 @@ ENV TZ=UTC \
 
 # The pinned Alpine base still ships brotli-libs 1.2.0-r1. Pull the security
 # fix (CVE-2026-111497) from the Alpine 3.24 repository until the base digest is
-# refreshed upstream.
+# refreshed upstream. The image defaults to UID 101, so patch as root and drop
+# privileges again below.
+USER root
 RUN apk upgrade --no-cache brotli-libs
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
