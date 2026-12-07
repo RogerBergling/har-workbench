@@ -26,6 +26,11 @@ LABEL org.opencontainers.image.title="HAR Workbench" \
 ENV TZ=UTC \
     NGINX_ENTRYPOINT_QUIET_LOGS=1
 
+# The pinned Alpine base still ships brotli-libs 1.2.0-r1. Pull the security
+# fix (CVE-2026-111497) from the Alpine 3.24 repository until the base digest is
+# refreshed upstream.
+RUN apk upgrade --no-cache brotli-libs
+
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
