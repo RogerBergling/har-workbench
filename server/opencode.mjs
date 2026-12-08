@@ -1,0 +1,281 @@
+export class AiError extends Error {
+  constructor(status, code, message) {
+    super(message)
+    this.name = 'AiError'
+    this.status = status
+    this.code = code
+  }
+}
+
+const SUPPORTED_PROTOCOLS = ['chat-completions', 'responses', 'messages', 'generate-content']
+
+let modelsCache = null
+
+function timeoutSignal(ms) {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms)
+  const controller = new AbortController()
+  setTimeout(() => controller.abort(), ms).unref?.()
+  return controller.signal
+}
+
+async function fetchJson(url, options, timeoutMs) {
+  let response
+  try {
+    response = await fetch(url, { ...options, signal: timeoutSignal(timeoutMs) })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Network failure'
+    throw new AiError(502, 'opencode_unreachable', `OpenCode could not be reached: ${message}`)
+  }
+  const text = await response.text()
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    data = { raw: text.slice(0, 500) }
+  }
+  if (!response.ok) {
+    const detail =
+      data && typeof data === 'object' && typeof data.error === 'string'
+        ? data.error
+        : `HTTP ${response.status}`
+    throw new AiError(
+      response.status === 401 || response.status === 403 ? 502 : 502,
+      'opencode_error',
+      `OpenCode request failed: ${detail.slice(0, 300)}`,
+    )
+  }
+  return data
+}
+
+function modelProtocol(model) {
+  if (!model || typeof model !== 'object' || !model.api || typeof model.api !== 'object') {
+    return null
+  }
+  for (const protocol of SUPPORTED_PROTOCOLS) {
+    const api = model.api[protocol]
+    if (api && typeof api.base_url === 'string') {
+      return { protocol, baseUrl: api.base_url }
+    }
+  }
+  return null
+}
+
+function publicModel(model, provider, defaultModel) {
+  const selected = modelProtocol(model)
+  if (!selected) return null
+  return {
+    id: model.id,
+    name: model.name || model.id,
+    provider,
+    protocol: selected.protocol,
+    context: model.limit?.context ?? null,
+    output: model.limit?.output ?? null,
+    default: model.id === defaultModel,
+  }
+}
+
+function flattenModels(data, defaultModel) {
+  if (!data || typeof data !== 'object') return []
+  const models = []
+  for (const [providerId, provider] of Object.entries(data)) {
+    if (!provider || typeof provider !== 'object' || !provider.models) continue
+    for (const [modelId, model] of Object.entries(provider.models)) {
+      if (!model || typeof model !== 'object') continue
+      if (model.type !== 'chat') continue
+      const id = typeof model.id === 'string' ? model.id : modelId
+      const publicEntry = publicModel({ ...model, id }, provider.name || providerId, defaultModel)
+      if (!publicEntry) continue
+      models.push({ ...publicEntry, internal: { ...model, id } })
+    }
+  }
+  models.sort((a, b) => {
+    if (a.default !== b.default) return a.default ? -1 : 1
+    return a.name.localeCompare(b.name)
+  })
+  return models
+}
+
+export async function getConsoleModels(config, { force = false } = {}) {
+  const now = Date.now()
+  if (
+    !force &&
+    modelsCache &&
+    modelsCache.key === config.openCode.apiKey &&
+    modelsCache.expiresAt > now
+  ) {
+    return modelsCache.models
+  }
+  if (!config.openCode.apiKey) {
+    throw new AiError(503, 'ai_not_configured', 'OpenCode API key is not configured.')
+  }
+  const data = await fetchJson(
+    config.openCode.modelsUrl,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${config.openCode.apiKey}`,
+        Accept: 'application/json',
+        'Cache-Control': 'no-store',
+      },
+    },
+    config.timeoutMs,
+  )
+  const models = flattenModels(data, config.openCode.defaultModel)
+  if (models.length === 0) {
+    throw new AiError(502, 'no_models', 'No supported chat models are available in this OpenCode workspace.')
+  }
+  modelsCache = {
+    key: config.openCode.apiKey,
+    expiresAt: now + config.modelsCacheMs,
+    models,
+  }
+  return models
+}
+
+export function publicModels(models) {
+  return models.map((model) => ({
+    id: model.id,
+    name: model.name,
+    provider: model.provider,
+    protocol: model.protocol,
+    context: model.context,
+    output: model.output,
+    default: model.default,
+  }))
+}
+
+function messageContent(value) {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => {
+        if (typeof item === 'string') return item
+        if (item && typeof item === 'object' && typeof item.text === 'string') return item.text
+        return ''
+      })
+      .join('')
+  }
+  return ''
+}
+
+function extractAnswer(protocol, data) {
+  if (!data || typeof data !== 'object') return ''
+  if (protocol === 'chat-completions') {
+    return messageContent(data.choices?.[0]?.message?.content)
+  }
+  if (protocol === 'responses') {
+    if (typeof data.output_text === 'string') return data.output_text
+    if (Array.isArray(data.output)) {
+      return data.output
+        .flatMap((item) => (Array.isArray(item?.content) ? item.content : []))
+        .map((item) => (typeof item?.text === 'string' ? item.text : ''))
+        .join('')
+    }
+    return ''
+  }
+  if (protocol === 'messages') {
+    return messageContent(data.content)
+  }
+  if (protocol === 'generate-content') {
+    return messageContent(data.candidates?.[0]?.content?.parts)
+  }
+  return ''
+}
+
+function requestForModel(model, protocol, baseUrl, prompt, maxTokens) {
+  if (protocol === 'chat-completions') {
+    return {
+      url: `${baseUrl.replace(/\/$/, '')}/chat/completions`,
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        model: model.id,
+        messages: [
+          { role: 'system', content: prompt.system },
+          { role: 'user', content: prompt.user },
+        ],
+        max_tokens: maxTokens,
+        temperature: 0.2,
+        stream: false,
+      },
+    }
+  }
+  if (protocol === 'responses') {
+    return {
+      url: `${baseUrl.replace(/\/$/, '')}/responses`,
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        model: model.id,
+        input: [
+          { role: 'system', content: prompt.system },
+          { role: 'user', content: prompt.user },
+        ],
+        max_output_tokens: maxTokens,
+      },
+    }
+  }
+  if (protocol === 'messages') {
+    return {
+      url: `${baseUrl.replace(/\/$/, '')}/messages`,
+      headers: {
+        'Content-Type': 'application/json',
+        'anthropic-version': '2023-06-01',
+      },
+      body: {
+        model: model.id,
+        max_tokens: maxTokens,
+        system: prompt.system,
+        messages: [{ role: 'user', content: prompt.user }],
+      },
+    }
+  }
+  return {
+    url: `${baseUrl.replace(/\/$/, '')}/models/${encodeURIComponent(model.id)}:generateContent`,
+    headers: { 'Content-Type': 'application/json' },
+    body: {
+      systemInstruction: { parts: [{ text: prompt.system }] },
+      contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
+    },
+  }
+}
+
+export async function inferWithOpenCode(config, { modelId, prompt }) {
+  const models = await getConsoleModels(config)
+  const model = modelId
+    ? models.find((candidate) => candidate.id === modelId)
+    : models[0]
+  if (!model) throw new AiError(400, 'model_not_found', 'The requested model is not available.')
+  const selected = modelProtocol(model.internal)
+  if (!selected) {
+    throw new AiError(400, 'unsupported_model', 'This model does not expose a supported chat API.')
+  }
+  const request = requestForModel(
+    model.internal,
+    selected.protocol,
+    selected.baseUrl,
+    prompt,
+    Math.min(4_000, model.output ?? 4_000),
+  )
+  const data = await fetchJson(
+    request.url,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.openCode.apiKey}`,
+        Accept: 'application/json',
+        ...request.headers,
+      },
+      body: JSON.stringify(request.body),
+    },
+    config.timeoutMs,
+  )
+  const answer = extractAnswer(selected.protocol, data)
+  if (!answer.trim()) {
+    throw new AiError(502, 'empty_answer', 'OpenCode returned an empty answer.')
+  }
+  return {
+    answer: answer.slice(0, 20_000),
+    model: model.id,
+    provider: model.provider,
+    usage: data?.usage ?? data?.usageMetadata ?? null,
+  }
+}

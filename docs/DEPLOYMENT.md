@@ -1,19 +1,22 @@
 # Deployment
 
-HAR Workbench is a static SPA. Deployment is a hardened nginx container serving
-an immutable `dist/` directory. There is no application database, backend, cron,
-queue or runtime secret.
+HAR Workbench is a static SPA. The default deployment is a hardened nginx
+container serving an immutable `dist/` directory. There is no application
+database, backend, cron, queue or runtime secret. An optional server-side AI
+companion can be added behind OneGate; it owns the local AI account and the
+OpenCode key.
 
 ## Docker Compose
 
 ```bash
 cp .env.example .env
-docker compose pull
-docker compose up -d
+docker compose up -d --build
 curl -fsS http://127.0.0.1:8080/healthz
 ```
 
-Open <http://127.0.0.1:8080>.
+Open <http://127.0.0.1:8080>. The AI companion is built but stays disabled
+while `AI_ENABLED=false`. After the images are published, `docker compose pull`
+can replace `--build`.
 
 The reference Compose service:
 
@@ -27,9 +30,12 @@ The reference Compose service:
 - uses a container health check;
 - rotates logs.
 
+The optional `har-workbench-ai` service runs internally without published ports,
+uses the same controls, reads `.env`, and is proxied by nginx at `/api/`.
+
 Do not add volumes, privileged mode, host networking or AppArmor/SELinux bypasses
-without a documented reason. None are needed. The static service does not read
-`.env` and has no API keys. Authentication and AI belong in front of it; see
+without a documented reason. None are needed. The static service has no API
+keys. The AI companion is optional and disabled by default; see
 [Authentication](#authentication) and [AI assist](#ai-assist--opencode).
 
 ## Environment
@@ -37,16 +43,57 @@ without a documented reason. None are needed. The static service does not read
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `HAR_WORKBENCH_IMAGE` | `ghcr.io/rogerbergling/har-workbench:latest` | image reference |
+| `HAR_WORKBENCH_AI_IMAGE` | `ghcr.io/rogerbergling/har-workbench-ai:latest` | optional AI companion image |
 | `HAR_WORKBENCH_BIND` | `127.0.0.1` | host bind address |
 | `HAR_WORKBENCH_PORT` | `8080` | host port |
+| `AI_ENABLED` | `false` | enable the local AI function |
+| `AI_LOCAL_USER` | empty | local AI account username |
+| `AI_LOCAL_PASSWORD_HASH` | empty | scrypt password hash from `server/hash-password.mjs` |
+| `AI_SESSION_SECRET` | empty | HMAC session signing secret, at least 32 chars |
+| `AI_COOKIE_SECURE` | `true` | use a `Secure` `__Host-` cookie; set `false` only for local HTTP |
+| `AI_ALLOW_RAW` | `false` server default; example enables it | server-side raw-log allowance; the UI checkbox is still per question |
+| `AI_PUBLIC_ORIGIN` | empty | expected browser origin when OneGate rewrites Host |
+| `OPENCODE_API_KEY` | empty | `oc_sk_...` service-account key; server-side only |
+| `OPENCODE_MODELS_URL` | OpenCode Console models | model discovery endpoint |
+| `OPENCODE_DEFAULT_MODEL` | `deepseek-v4.1-flash` | default model |
 
 There are no application secrets in the static image. No `VITE_*` variable is
 required. Anything prefixed `VITE_` would be embedded in the public bundle;
 never put credentials in it.
 
-Optional authentication and AI credentials belong to a reverse proxy or a
-same-origin companion API/BFF, not to this container. See
-[Authentication](#authentication) and [AI assist](#ai-assist--opencode).
+The optional AI companion reads `AI_*` and `OPENCODE_*` variables from `.env`
+through Compose. Never expose those values to the browser or bake them into the
+static image. `.env` is ignored by Git and Docker. In production, use Docker
+secrets or a secret manager.
+
+### Local AI account setup
+
+```bash
+cp .env.example .env
+read -s AI_PASSWORD
+printf '%s' "$AI_PASSWORD" | node server/hash-password.mjs
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Put the printed hash in `AI_LOCAL_PASSWORD_HASH`, the generated value in
+`AI_SESSION_SECRET`, set `AI_LOCAL_USER`, add the OpenCode service-account key,
+then:
+
+```dotenv
+AI_ENABLED=true
+OPENCODE_API_KEY=oc_sk_...
+OPENCODE_DEFAULT_MODEL=deepseek-v4.1-flash
+```
+
+For local HTTP only, set `AI_COOKIE_SECURE=false`; otherwise keep it `true` and
+serve through OneGate/TLS. Restart Compose after changing `.env`:
+
+```bash
+docker compose up -d --build
+```
+
+The AI login form is only for `/api/ai/*`; OneGate still protects the entire
+application and supplies the 2FA boundary.
 
 ## Authentication
 
@@ -95,34 +142,33 @@ private key or provider token.
 - TLS on every non-loopback path.
 - `Secure`, `HttpOnly`, `SameSite=Lax` or `Strict` session cookies; prefer the
   `__Host-` prefix.
-- CSRF protection on state-changing BFF requests.
-- Rate limits, request-size limits and timeouts at the proxy/BFF.
+- CSRF protection on state-changing companion requests.
+- Rate limits, request-size limits and timeouts at the proxy/companion.
 - Do not log raw HAR, console or OneGate content.
 - Keep the app container bound to loopback or a private network behind the
   proxy.
 
 ## AI assist / OpenCode
 
-The app currently has **no AI integration** and its CSP sets
-`connect-src 'none'`. Do not add an OpenCode/LLM API key to the browser bundle,
-IndexedDB, `.env` file mounted into the static image, or a `VITE_*` variable.
-
-A safe implementation requires a same-origin companion API/BFF:
+The optional AI companion is disabled by default. Its same-origin `/api` path
+requires explicit local-account login and per-question consent; the app never
+contacts an external provider origin directly.
 
 ```text
-Browser → TLS/auth proxy → static app
-                        → /api/ai/* → BFF → OpenCode (server-side key)
+Browser → OneGate (2FA) → static app
+                       → /api/auth/* → local AI account session
+                       → /api/ai/*   → OpenCode (server-side key)
 ```
 
-The BFF is responsible for:
+The companion is responsible for:
 
-- authenticating the analyst (password or passkey through an IdP);
-- validating CSRF and per-user authorization;
+- authenticating the local AI account and managing its session and CSRF token;
+- storing the local password hash and session secret server-side;
 - redacting HAR/console/OneGate data before any outbound request;
-- enforcing size, timeout and rate limits;
-- calling OpenCode with a key stored in a secret manager;
+- enforcing size, timeout, rate limits and the raw-log policy;
+- calling OpenCode with a service-account key stored in `.env` or a secret manager;
 - logging metadata and policy decisions, not raw evidence;
-- returning structured text with evidence citations.
+- returning plain text with evidence citations.
 
 The UI must show a preview of exactly what will be sent and require an explicit
 send action. It must treat console/OneGate text as untrusted data to reduce
@@ -137,19 +183,24 @@ AI consent must be fail-closed:
 - a preview of files, request IDs, character count and raw/redacted mode;
 - no request on import, tab switch or page load.
 
-The BFF must reject missing `consent.accepted`, enforce its own raw-log policy,
-and never trust the browser to redact. Raw evidence is allowed only when the
-deployment explicitly enables it and the user confirms that specific request.
+The companion must reject missing `consent.accepted`, enforce its own raw-log
+policy, and never trust the browser to redact. Raw evidence is allowed only when
+the deployment explicitly enables it and the user confirms that specific
+request.
 
-If OneGate is the front door, authenticate the BFF with a signed OneGate
-assertion over a private network. Do not add a second form login unless that is
-an explicit product requirement. See
-[OneGate in front](AI_ASSIST.md#onegate-in-front).
+This local AI login is a second gate only for `/api/ai/*`. OneGate remains the
+application-wide 2FA boundary. It is not a Formbase/IdP replacement and does not
+require a OneGate identity header.
 
-If and only if the BFF is same-origin, the CSP may change from
-`connect-src 'none'` to `connect-src 'self'`. Never use `connect-src *`, a
-provider origin or `unsafe-eval`. Full contract and threat model:
-[docs/AI_ASSIST.md](AI_ASSIST.md).
+This deployment intentionally uses a local AI account as a second gate for
+`/api/ai/*`. OneGate remains the application-wide authentication and 2FA
+boundary. Do not reuse the local AI password for the rest of the app, and do not
+put the local account store in the static browser bundle. See
+[Local accounts for the AI function only](AI_ASSIST.md#local-accounts-for-the-ai-function-only).
+
+The packaged nginx config uses `connect-src 'self'`; it still blocks provider
+origins. Never use `connect-src *`, a provider origin or `unsafe-eval`. Full
+contract and threat model: [docs/AI_ASSIST.md](AI_ASSIST.md).
 
 ## TLS and exposure
 
@@ -193,18 +244,22 @@ authorization because it has no server-side data.
 
 ## GHCR image
 
-Published tags:
+Published tags for the static app:
 
 - `latest` — default branch;
 - `vX.Y.Z`, `vX.Y`, `vX` — semver tags;
 - `main` — branch tag;
 - `sha-<commit>` — immutable commit tag.
 
+The optional companion is published separately as
+`ghcr.io/rogerbergling/har-workbench-ai` with the same tags.
+
 Platforms: `linux/amd64`, `linux/arm64`. The publish workflow attaches provenance
-and SBOM attestations.
+and SBOM attestations and signs both images with cosign.
 
 ```bash
 docker pull ghcr.io/rogerbergling/har-workbench:latest
+docker pull ghcr.io/rogerbergling/har-workbench-ai:latest
 ```
 
 New GitHub Container Registry packages may default to private. If anonymous
@@ -232,7 +287,7 @@ The digest is printed in the publish workflow job summary.
 
 The container already sends:
 
-- `Content-Security-Policy` with `connect-src 'none'`;
+- `Content-Security-Policy` with `connect-src 'self'` (same-origin only);
 - `Strict-Transport-Security`;
 - `X-Content-Type-Options: nosniff`;
 - `X-Frame-Options: DENY`;
@@ -244,9 +299,9 @@ The container already sends:
 
 Do not weaken or replace these headers at the proxy. If the proxy adds its own
 CSP, make sure it does not allow arbitrary network connections or inline
-scripts and does not remove `worker-src 'self'`. If a same-origin AI companion
-is added later, the only intended CSP change is `connect-src 'none'` to
-`connect-src 'self'`; direct provider origins are not allowed.
+scripts and does not remove `worker-src 'self'`. The only intended CSP change is
+the same-origin `connect-src 'self'` required by the optional AI companion;
+direct provider origins are not allowed.
 
 ## Updating
 
@@ -277,5 +332,5 @@ with the page open must reload to get a new asset version.
 | Blank page | browser console CSP; confirm assets load from same origin |
 | GHCR denied | package visibility or `docker login` |
 | Port already allocated | change `HAR_WORKBENCH_PORT` |
-| App can browse but cannot “fetch” | expected while AI is disabled: CSP `connect-src 'none'` blocks runtime network |
-| AI/OpenCode ask fails | check same-origin BFF, CSP `connect-src 'self'`, auth session and server-side provider key; never add the key to the browser |
+| App can browse but cannot “fetch” | expected while AI is disabled; the default CSP allows only same-origin `/api`, not external origins |
+| AI/OpenCode ask fails | check same-origin `/api`, CSP `connect-src 'self'`, local AI session and server-side provider key; never add the key to the browser |

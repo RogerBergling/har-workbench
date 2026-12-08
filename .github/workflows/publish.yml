@@ -20,6 +20,7 @@ env:
   REGISTRY: ghcr.io
   # Container references must be lowercase. github.repository preserves owner case.
   IMAGE_NAME: rogerbergling/har-workbench
+  AI_IMAGE_NAME: rogerbergling/har-workbench-ai
 
 jobs:
   verify:
@@ -100,6 +101,39 @@ jobs:
           provenance: mode=max
           sbom: true
 
+      - name: Extract AI companion metadata
+        id: ai-meta
+        uses: docker/metadata-action@318604b99e75e41977312d83839a89be02ca4893 # v5.9.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.AI_IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+          labels: |
+            org.opencontainers.image.title=HAR Workbench AI companion
+            org.opencontainers.image.description=Local-account server-side OpenCode companion for HAR Workbench
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.vendor=Roger Bergling
+
+      - name: Build and push AI companion
+        id: ai-build
+        uses: docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75 # v6.9.0
+        with:
+          context: ./server
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.ai-meta.outputs.tags }}
+          labels: ${{ steps.ai-meta.outputs.labels }}
+          cache-from: type=gha,scope=ai
+          cache-to: type=gha,mode=max,scope=ai
+          provenance: mode=max
+          sbom: true
+
       - name: Scan published image for critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
@@ -116,10 +150,28 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
+      - name: Scan AI companion for critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.AI_IMAGE_NAME }}@${{ steps.ai-build.outputs.digest }}
+          format: table
+          vuln-type: os,library
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
       - name: Sign the published image
         env:
           COSIGN_EXPERIMENTAL: '1'
         run: cosign sign --yes "${REGISTRY}/${IMAGE_NAME}@${{ steps.build.outputs.digest }}"
+
+      - name: Sign the published AI companion
+        env:
+          COSIGN_EXPERIMENTAL: '1'
+        run: cosign sign --yes "${REGISTRY}/${AI_IMAGE_NAME}@${{ steps.ai-build.outputs.digest }}"
 
       - name: Write job summary
         run: |
@@ -128,12 +180,15 @@ jobs:
             echo
             echo "- Image: \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}\`"
             echo "- Digest: \`${{ steps.build.outputs.digest }}\`"
+            echo "- AI companion: \`${{ env.REGISTRY }}/${{ env.AI_IMAGE_NAME }}\`"
+            echo "- AI digest: \`${{ steps.ai-build.outputs.digest }}\`"
             echo "- Platforms: \`linux/amd64\`, \`linux/arm64\`"
-            echo "- Critical vulnerability scan: passed"
-            echo "- Signature: cosign keyless"
+            echo "- Critical vulnerability scans: passed"
+            echo "- Signatures: cosign keyless"
             echo "- Tags:"
             echo '```'
             echo "${{ steps.meta.outputs.tags }}"
+            echo "${{ steps.ai-meta.outputs.tags }}"
             echo '```'
             echo
             echo "If this is the first package publish, confirm its visibility in the"

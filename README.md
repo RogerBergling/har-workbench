@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.1.0** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.0** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -14,9 +14,9 @@ phase-aware waterfall, deep statistics, a troubleshooting rule engine, a
 security/secret review, and a redaction pipeline for sharing evidence without
 sharing credentials.
 
-Everything runs in the browser. There is no backend, no analytics, no telemetry
-and no runtime network path for capture data. The production container also
-ships a `connect-src 'none'` Content Security Policy.
+Everything runs in the browser by default. There is no backend, no analytics and
+no telemetry. The container uses a restrictive CSP; the optional same-origin AI
+companion is the only runtime API path, and it is disabled unless configured.
 
 ![HAR Workbench icon](public/icon.svg)
 
@@ -44,8 +44,10 @@ to a server, hide the important numbers, or ignore the security exposure.
 
 HAR Workbench is opinionated:
 
-- **The file never leaves the tab.** Parsing, analysis and report/export
-  generation happen in Web Workers; nothing is uploaded.
+- **The file stays local unless you explicitly use AI.** Parsing, analysis and
+  report/export generation happen in Web Workers; nothing is uploaded. The
+  optional AI companion is opt-in, same-origin and requires per-question consent
+  before selected evidence is sent.
 - **Every symptom gets an explanation.** Findings state what happened, why it
   matters and what to try next.
 - **Statistics are first-class.** Percentiles, phase timing, cache/compression,
@@ -108,6 +110,21 @@ HAR Workbench is opinionated:
   Aggregate snapshots are pruned after 90 days; workspace data stays until you
   delete it.
 
+### Ask AI (optional)
+
+- Server-side **local AI companion** behind OneGate with one local account
+  seeded from `.env`; no browser-held password hash or OpenCode key.
+- OpenCode GO model selector with `deepseek-v4.1-flash` as the default; the
+  model list is fetched server-side from the Console API.
+- Two independent opt-ins: session-level AI enablement and per-question
+  evidence consent.
+- Separate **include raw logs** checkbox, reset for every question. Raw logs can
+  contain cookies, tokens and personal data; the server enforces an allow-raw
+  policy as well.
+- Exact payload preview before sending; no automatic call on import or tab load.
+- Same-origin `/api/ai/*` only; the browser never receives the OpenCode key.
+- Disabled by default; AI login exists only for the AI function.
+
 ### Measure
 
 - Request/transfer/decoded/header/body totals.
@@ -168,11 +185,12 @@ HAR Workbench is opinionated:
 
 ```bash
 cp .env.example .env
-docker compose pull
-docker compose up -d
+docker compose up -d --build
 ```
 
-Open <http://127.0.0.1:8080>.
+Open <http://127.0.0.1:8080>. The AI companion is built but disabled while
+`AI_ENABLED=false`. Once the published images are available, `docker compose
+pull` can replace `--build`.
 
 The default bind is loopback-only and the container runs as UID/GID 101 with a
 read-only root filesystem, no Linux capabilities, a 32 MiB `noexec,nosuid,nodev`
@@ -216,9 +234,11 @@ Published by GitHub Actions to GitHub Container Registry:
 
 ```bash
 docker pull ghcr.io/rogerbergling/har-workbench:latest
+docker pull ghcr.io/rogerbergling/har-workbench-ai:latest
 ```
 
-Tags: `latest` (default branch), semver tags for `v*.*.*`, branch tags, and
+The static app and optional AI companion are published as separate images with
+the same version tags. Tags: `latest` (default branch), semver tags for `v*.*.*`, branch tags, and
 `sha-*`. Images are multi-arch (`linux/amd64`, `linux/arm64`) with provenance
 and SBOM attestations.
 
@@ -247,9 +267,10 @@ src/
   workers/
     har.worker.ts        off-main-thread parse + analysis
     export.worker.ts     off-main-thread report/redaction generation
+server/                   optional local-account AI companion and OpenCode client
 scripts/benchmark.ts     synthetic performance and heap benchmark
 docker/nginx.conf        hardened static server, CSP and cache policy
-compose.yaml             read-only, non-root container
+compose.yaml             read-only, non-root container + optional AI companion
 .github/workflows/       CI, CodeQL, multi-arch GHCR publish
 docs/                    architecture, evidence, diagnostics, deployment, privacy,
                          AI boundary and authorized-test guidance
@@ -261,16 +282,20 @@ docs/                    architecture, evidence, diagnostics, deployment, privac
   as text only; the app never uses `dangerouslySetInnerHTML`, `innerHTML`,
   `eval` or `new Function`.
 - Production CSP: `default-src 'self'`, `script-src 'self'`,
-  `connect-src 'none'`, `object-src 'none'`, `frame-ancestors 'none'`,
-  `base-uri 'none'`, `form-action 'none'`. Inline styles are permitted because
-  chart/bar widths use dynamic `style` attributes.
-- No third-party scripts, fonts, images or analytics are loaded. The only
-  network request is the one the user makes if they click an external request
-  URL; a HAR never triggers it automatically.
-- There is no AI/LLM integration in this image. The CSP blocks runtime network
-  access. A future same-origin companion API is described in
-  [docs/AI_ASSIST.md](docs/AI_ASSIST.md); provider keys must never be shipped to
-  the browser.
+  `connect-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`,
+  `base-uri 'none'`, `form-action 'none'`. The only runtime API is the optional
+  same-origin `/api` companion; external provider origins are still blocked.
+  Inline styles are permitted because chart/bar widths use dynamic `style`
+  attributes.
+- No third-party scripts, fonts, images or analytics are loaded. Without AI
+  enabled, the app makes no capture-data network requests. With AI enabled, the
+  browser talks only to the same-origin companion, after explicit consent. A
+  HAR never triggers an external request automatically.
+- The default image has no AI key; the optional AI companion is included but
+  disabled until `AI_ENABLED=true` and a local AI account/OpenCode key are
+  configured. The CSP allows only same-origin requests, so external provider
+  origins are blocked. Provider keys must never be shipped to the browser. See
+  [docs/AI_ASSIST.md](docs/AI_ASSIST.md).
 - Secret redaction is **best-effort**. Remove bodies entirely if you are unsure;
   no pattern scanner can prove a file is safe.
 - The container is non-root, read-only, capability-free and binds to loopback by

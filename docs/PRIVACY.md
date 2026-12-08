@@ -39,11 +39,12 @@ the application.
 
 ## Network activity
 
-- The production CSP sets `connect-src 'none'`; the app has no `fetch`,
-  `XMLHttpRequest`, WebSocket or telemetry code.
-- There is no AI/LLM integration in this image. Any future companion API must be
-  same-origin, opt-in and server-side; provider keys must never be shipped to the
-  browser. See [AI_ASSIST.md](AI_ASSIST.md).
+- The production CSP sets `connect-src 'self'`; the app makes no external
+  requests. The only runtime API is the optional same-origin `/api` AI
+  companion, and it is disabled unless explicitly configured.
+- There is an optional server-side AI companion. If enabled, it holds the local
+  AI account and OpenCode key; the browser sends evidence only after explicit
+  per-question consent. Provider keys are never shipped to the browser.
 - There are no third-party scripts, fonts, analytics, pixels or CDN assets.
 - If a user explicitly clicks an external request URL in the drawer, the browser
   opens that URL in a new tab. That navigation is user-initiated and leaves the
@@ -71,6 +72,24 @@ the unmasked state.
 - Redaction is best-effort. There is no guarantee that an unknown secret format
   is removed. Treat every export as sensitive, review it and apply a retention
   policy.
+
+## AI assistance
+
+AI is disabled by default. When enabled:
+
+- the browser calls only the same-origin `/api` companion;
+- the companion holds the local AI account hash and the OpenCode key;
+- the user must explicitly enable AI for the session and confirm each question;
+- a separate raw-log checkbox is required for each question before raw console or
+  OneGate text is sent;
+- the exact evidence payload is shown before sending;
+- the AI provider receives the selected evidence, not the HAR file itself;
+- answers are rendered as text and are not persisted by default.
+
+Raw logs can contain cookies, bearer tokens, internal hostnames and personal
+data. If the deployment must not send them, set `AI_ALLOW_RAW=false`; the UI
+checkbox remains off by default regardless. AI is an explicit data transfer to
+the OpenCode workspace, not part of the local-only analysis path.
 
 ## Clipboard
 

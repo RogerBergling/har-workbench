@@ -506,7 +506,7 @@ export default function App(): React.ReactElement {
         <footer className="app-footer">
           <span><Icon name="lock" size={13} /> Parsed and analyzed locally in this tab.</span>
           <span>Findings are heuristics · verify against server telemetry before changing production.</span>
-          <span className="mono">v1.1.0</span>
+          <span className="mono">v1.2.0</span>
         </footer>
       ) : null}
 

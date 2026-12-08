@@ -12,6 +12,7 @@ import { formatBytes, formatNumber, formatTime } from '../lib/format'
 import { DEFAULT_REDACTION_OPTIONS, redactText } from '../lib/security/redact'
 import { Badge, Card, EmptyPanel, Metric, SectionHeading } from './ui'
 import { Icon } from './Icons'
+import { AiAssistant } from './AiAssistant'
 
 type SourceFilter = 'all' | EvidenceKind
 type LevelFilter = 'all' | ConsoleLevel | 'gateway-error'
@@ -430,6 +431,8 @@ export function EvidenceView({
               </div>
             )}
           </Card>
+
+          <AiAssistant document={document} evidence={evidence} insights={insights} />
 
           <Card>
             <SectionHeading title="Combined timeline" subtitle="Console messages and gateway request blocks ordered by timestamp. Missing timestamps are kept in file order." icon="list" />

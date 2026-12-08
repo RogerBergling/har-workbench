@@ -3,6 +3,34 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-08
+
+### Added
+
+- Optional server-side AI companion with a single local AI account, scrypt
+  password hash, signed session cookie and CSRF protection.
+- OpenCode Cloud Console integration: workspace model discovery and
+  protocol-specific inference using a server-side GO/service-account key. The
+  default model is `deepseek-v4.1-flash`; the model list is selectable.
+- Session-level AI opt-in, per-question evidence consent and a separate,
+  per-question raw console/OneGate log checkbox.
+- Exact payload preview before sending, server-side consent/raw-policy
+  enforcement, input-size caps, timeouts and rate limits.
+- AI answer panel with model/provider display and evidence-guidance disclaimers.
+- Separate `har-workbench-ai` container image, nginx `/api` proxy, Compose
+  service and GHCR publishing with Trivy/cosign.
+- AI setup and OpenCode Console API documentation.
+
+### Changed
+
+- The production CSP is now `connect-src 'self'` instead of `'none'`, allowing
+  only the optional same-origin `/api` companion. External provider origins
+  remain blocked.
+- Local workspace documentation now clarifies that imported evidence may contain
+  cookies/tokens and that AI transfers only happen after explicit consent.
+- Compose adds the optional internal AI companion; it is disabled by default and
+  has no published port.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

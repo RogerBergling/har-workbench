@@ -20,5 +20,6 @@ CONTRIBUTING.md
 compose.yaml
 
 e2e/
+server/
 playwright-report/
 test-results/

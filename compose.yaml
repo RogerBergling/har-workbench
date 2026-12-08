@@ -17,6 +17,8 @@ name: har-workbench
 services:
   har-workbench:
     image: ${HAR_WORKBENCH_IMAGE:-ghcr.io/rogerbergling/har-workbench:latest}
+    build:
+      context: .
     container_name: har-workbench
     restart: unless-stopped
     ports:
@@ -46,3 +48,42 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  # Optional server-side AI companion. It is not published directly; nginx
+  # proxies same-origin /api/* to it, and OneGate remains the public front door.
+  # AI_ENABLED=false keeps it idle. The OpenCode key and local AI password hash
+  # live only in .env (or a production secret manager).
+  har-workbench-ai:
+    image: ${HAR_WORKBENCH_AI_IMAGE:-ghcr.io/rogerbergling/har-workbench-ai:latest}
+    build:
+      context: ./server
+    container_name: har-workbench-ai
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      AI_HOST: 0.0.0.0
+      AI_PORT: 8787
+      AI_TRUST_PROXY: "true"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "node"
+    pids_limit: 64
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

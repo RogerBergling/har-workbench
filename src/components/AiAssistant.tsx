@@ -1,0 +1,344 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { HarDocument } from '../lib/har/types'
+import type { EvidenceBundle } from '../lib/evidence/types'
+import type { EvidenceInsight } from '../lib/evidence/insights'
+import { buildAiCase } from '../lib/ai/context'
+import {
+  askAi,
+  getAiModels,
+  getAiStatus,
+  loginAi,
+  logoutAi,
+} from '../lib/ai/client'
+import type { AiAnswer, AiModel, AiStatus } from '../lib/ai/types'
+import { formatNumber } from '../lib/format'
+import { Badge, Card, SectionHeading } from './ui'
+import { Icon } from './Icons'
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  return 'AI request failed.'
+}
+
+export function AiAssistant({
+  document,
+  evidence,
+  insights,
+}: {
+  document: HarDocument
+  evidence: EvidenceBundle
+  insights: EvidenceInsight[]
+}): React.ReactElement | null {
+  const [status, setStatus] = useState<AiStatus | null>(null)
+  const [statusFailed, setStatusFailed] = useState(false)
+  const [sessionEnabled, setSessionEnabled] = useState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [models, setModels] = useState<AiModel[]>([])
+  const [model, setModel] = useState('')
+  const [question, setQuestion] = useState('')
+  const [sendConsent, setSendConsent] = useState(false)
+  const [rawConsent, setRawConsent] = useState(false)
+  const [answer, setAnswer] = useState<AiAnswer | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void getAiStatus()
+      .then((next) => {
+        if (cancelled) return
+        setStatus(next)
+        if (next.defaultModel) setModel(next.defaultModel)
+      })
+      .catch(() => {
+        if (!cancelled) setStatusFailed(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!status?.authenticated || !sessionEnabled) return
+    let cancelled = false
+    void getAiModels(status.csrf)
+      .then((result) => {
+        if (cancelled) return
+        setModels(result.models)
+        setModel((current) => {
+          if (current && result.models.some((candidate) => candidate.id === current)) return current
+          return result.defaultModel ?? result.models[0]?.id ?? ''
+        })
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(errorMessage(reason))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [status?.authenticated, status?.csrf, sessionEnabled])
+
+  const caseData = useMemo(
+    () => buildAiCase(document, evidence, insights, rawConsent),
+    [document, evidence, insights, rawConsent],
+  )
+  const evidenceCount = evidence.console.length + evidence.onegate.length
+  const canSend =
+    sessionEnabled &&
+    Boolean(status?.authenticated) &&
+    Boolean(question.trim()) &&
+    Boolean(model) &&
+    sendConsent &&
+    !busy
+
+  if (statusFailed) return null
+  if (!status) return null
+  if (!status.enabled) {
+    return (
+      <Card className="ai-card">
+        <SectionHeading
+          title="AI assist"
+          subtitle="Optional troubleshooting assistant."
+          icon="sparkles"
+          actions={<Badge tone="neutral">disabled</Badge>}
+        />
+        <p className="muted small">
+          {status.reason ?? 'AI assist is not enabled on this deployment.'}
+        </p>
+      </Card>
+    )
+  }
+
+  const login = (): void => {
+    if (!status.csrf) return
+    setBusy(true)
+    setError(null)
+    void loginAi(username, password, status.csrf)
+      .then((next) => {
+        setStatus(next)
+        setPassword('')
+        setSessionEnabled(true)
+      })
+      .catch((reason: unknown) => setError(errorMessage(reason)))
+      .finally(() => setBusy(false))
+  }
+
+  const logout = (): void => {
+    if (!status.csrf) return
+    setBusy(true)
+    setError(null)
+    void logoutAi(status.csrf)
+      .then((next) => {
+        setStatus(next)
+        setSessionEnabled(false)
+        setModels([])
+        setModel('')
+        setAnswer(null)
+        setSendConsent(false)
+        setRawConsent(false)
+      })
+      .catch((reason: unknown) => setError(errorMessage(reason)))
+      .finally(() => setBusy(false))
+  }
+
+  const send = (): void => {
+    if (!status.csrf || !canSend) return
+    setBusy(true)
+    setError(null)
+    setAnswer(null)
+    void askAi({
+      csrf: status.csrf,
+      question,
+      model,
+      rawEvidence: rawConsent,
+      caseData,
+    })
+      .then((result) => setAnswer(result))
+      .catch((reason: unknown) => setError(errorMessage(reason)))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <Card className="ai-card">
+      <SectionHeading
+        title="AI assist"
+        subtitle="Ask about the loaded evidence. Nothing is sent until you explicitly opt in and confirm this question."
+        icon="sparkles"
+        actions={
+          <Badge tone={status.allowRaw ? 'warn' : 'good'}>
+            {status.allowRaw ? 'raw logs permitted' : 'summaries only'}
+          </Badge>
+        }
+      />
+
+      <label className="ai-check">
+        <input
+          type="checkbox"
+          checked={sessionEnabled}
+          onChange={(event) => {
+            setSessionEnabled(event.target.checked)
+            if (!event.target.checked) {
+              setSendConsent(false)
+              setRawConsent(false)
+              setAnswer(null)
+            }
+          }}
+        />
+        <span>
+          <strong>Enable AI assistance for this session</strong>
+          <small>Off by default. No evidence is sent just by opening this page.</small>
+        </span>
+      </label>
+
+      {!sessionEnabled ? (
+        <p className="notice notice-info compact-notice">
+          <Icon name="lock" size={15} /> The AI companion is optional. Enable it only when you intend to send
+          selected troubleshooting evidence to OpenCode.
+        </p>
+      ) : !status.authenticated ? (
+        <div className="ai-login">
+          <p className="muted small">
+            This is a separate local AI account. OneGate still protects the application; this login only
+            unlocks AI requests.
+          </p>
+          <div className="ai-login-grid">
+            <label>
+              <span>Local AI username</span>
+              <input
+                type="text"
+                autoComplete="username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+              />
+            </label>
+            <label>
+              <span>Local AI password</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') login()
+                }}
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            className="button button-primary button-sm"
+            onClick={login}
+            disabled={busy || !username || !password}
+          >
+            <Icon name="lock" size={14} /> {busy ? 'Signing in…' : 'Sign in to AI'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="ai-session-line">
+            <Badge tone="good"><Icon name="check" size={11} /> AI account {status.user}</Badge>
+            <button type="button" className="text-button" onClick={logout} disabled={busy}>
+              Sign out of AI
+            </button>
+          </div>
+
+          <div className="ai-form">
+            <label>
+              <span>Model</span>
+              <select value={model} onChange={(event) => setModel(event.target.value)}>
+                {models.length === 0 ? <option value="">Loading models…</option> : null}
+                {models.map((candidate) => (
+                  <option value={candidate.id} key={candidate.id}>
+                    {candidate.name} · {candidate.provider}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="ai-question">
+              <span>Question</span>
+              <textarea
+                rows={4}
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                placeholder="Example: Why did prod.jordbruksverket.se load the first application instead of the target app?"
+              />
+            </label>
+          </div>
+
+          <div className="ai-evidence-summary">
+            <span>{formatNumber(evidenceCount)} imported evidence events</span>
+            <span>{formatNumber(insights.length)} deterministic insights</span>
+            <span>{formatNumber(caseData.console.length + caseData.onegate.length)} events in this request</span>
+          </div>
+
+          <label className="ai-check">
+            <input
+              type="checkbox"
+              checked={sendConsent}
+              onChange={(event) => setSendConsent(event.target.checked)}
+            />
+            <span>
+              <strong>Send this evidence to OpenCode</strong>
+              <small>
+                I understand that the selected summaries leave this browser and are processed by the
+                OpenCode workspace.
+              </small>
+            </span>
+          </label>
+
+          <label className={`ai-check ${status.allowRaw ? '' : 'ai-check-disabled'}`}>
+            <input
+              type="checkbox"
+              checked={rawConsent}
+              disabled={!status.allowRaw}
+              onChange={(event) => setRawConsent(event.target.checked)}
+            />
+            <span>
+              <strong>Include raw console and OneGate logs for this question</strong>
+              <small>
+                Raw logs can contain cookies, bearer tokens, internal hostnames and personal data. This
+                checkbox resets for every question.
+              </small>
+            </span>
+          </label>
+
+          <details className="ai-preview">
+            <summary>Preview exactly what will be sent</summary>
+            <pre>{JSON.stringify(caseData, null, 2)}</pre>
+          </details>
+
+          {error ? <p className="notice notice-warn compact-notice">{error}</p> : null}
+
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="button button-primary button-sm"
+              onClick={send}
+              disabled={!canSend}
+            >
+              <Icon name="sparkles" size={14} /> {busy ? 'Asking…' : 'Ask AI'}
+            </button>
+            <span className="muted small">
+              {rawConsent ? 'Raw logs included.' : 'Redacted summaries only.'}
+            </span>
+          </div>
+
+          {answer ? (
+            <div className="ai-answer-wrap">
+              <div className="ai-answer-head">
+                <strong>AI response</strong>
+                <Badge tone="neutral">{answer.model}</Badge>
+              </div>
+              <div className="ai-answer" role="status">{answer.answer}</div>
+              <p className="muted small">
+                This is a hypothesis, not a verdict. Verify against server, gateway and identity-provider
+                telemetry before changing production.
+              </p>
+            </div>
+          ) : null}
+        </>
+      )}
+    </Card>
+  )
+}

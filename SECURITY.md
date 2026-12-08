@@ -30,11 +30,29 @@ unless you prefer otherwise.
 2. A module Web Worker parses and normalizes the JSON. It posts a normalized
    document back to the page.
 3. Statistics, secret scanning, findings and exports run in the tab.
-4. No application code calls `fetch`, `XMLHttpRequest`, WebSocket or a remote
-   logging endpoint. The production CSP sets `connect-src 'none'`.
-5. The only persistence is the theme preference in `localStorage`. Captures are
-   not persisted, indexed, uploaded or shared unless the user explicitly exports
-   and sends them.
+4. By default no application code calls an external service. The production CSP
+   sets `connect-src 'self'`, so only the optional same-origin AI companion can
+   be reached. That companion holds the OpenCode key; the browser never does.
+   The AI panel is disabled unless configured and requires explicit local-account
+   login plus per-question consent.
+5. Local persistence is limited to the theme preference and, when the user saves
+   a workspace, notes/tags/annotations/saved views, optional encrypted evidence
+   logs and aggregate snapshots in IndexedDB. Captures are not uploaded or shared
+   unless the user explicitly exports them or opts into an AI request.
+
+### AI companion
+
+- The AI function is disabled by default and served by a separate internal
+  companion with no published port.
+- The browser gets a local AI session cookie only; it never receives the
+  OpenCode key or the local password hash.
+- The companion uses a scrypt password hash, signed session cookie, CSRF token,
+  login/request rate limits and size/timeout limits.
+- Evidence is sent only after session opt-in and per-question consent. Raw logs
+  require an additional per-question checkbox and `AI_ALLOW_RAW=true` server
+  policy.
+- AI answers are text and never injected as HTML. They are hypotheses, not
+  verified root causes.
 
 ### Rendering untrusted HAR content
 

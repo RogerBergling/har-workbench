@@ -1,5 +1,27 @@
 # Upgrading
 
+## To 1.2.0
+
+1. Pull the new static and AI images and recreate Compose:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. The static app now allows same-origin `/api` requests in its CSP. External
+   provider origins remain blocked.
+3. AI is disabled by default. To enable it:
+   - create a local AI password hash with `node server/hash-password.mjs`;
+   - generate `AI_SESSION_SECRET`;
+   - set `AI_LOCAL_USER`, `AI_LOCAL_PASSWORD_HASH`, `AI_SESSION_SECRET`,
+     `OPENCODE_API_KEY` and `AI_ENABLED=true` in `.env`;
+   - keep the companion behind OneGate and route `/api` to it.
+4. The local AI account is a second gate only for the AI function. OneGate
+   remains the application-wide 2FA boundary.
+5. Raw evidence is still off by default in the UI. `AI_ALLOW_RAW` is the
+   server-side policy gate; the per-question raw checkbox is separate.
+6. The AI companion has no published port. Do not expose it directly.
+
 ## To 1.1.0
 
 1. Pull the new image and recreate the container:

@@ -1,7 +1,9 @@
 # Architecture
 
-HAR Workbench is a static React single-page application with no backend. The
-build is an immutable artifact; the container is only a hardened file server.
+HAR Workbench is a static React single-page application. The default build is an
+immutable artifact; the container is a hardened file server. An optional
+same-origin AI companion can be added behind OneGate; it holds the local AI
+account and OpenCode key and is the only runtime API.
 
 ## Runtime flow
 
@@ -39,6 +41,17 @@ Optional evidence (separate file imports, local only):
   lib/evidence parsers → request-block/console events
   correlation by host, path, method, URL, time and request ID
   deterministic explanations in the Evidence view and request drawer
+
+Optional AI (disabled by default):
+  Evidence view → /api/ai/status + /api/auth/*
+        │ same-origin, behind OneGate
+        ▼
+  server/app.mjs → local AI account session + CSRF
+                 → /api/ai/models (OpenCode Console model list)
+                 → /api/ai/explain (consent-gated prompt)
+                       │ server-side OPENCODE_API_KEY
+                       ▼
+                 OpenCode Cloud inference
 
 Optional local memory (no HAR bodies from the capture):
   IndexedDB workspace notes/tags/annotations/saved views
@@ -86,6 +99,13 @@ portal with focus management. Schema files are parsed lazily in the tab
 | `hooks/useExportEngine.ts` | export worker lifecycle and request/response routing |
 | `hooks/useWorkspace.ts` | workspace hydration, save, encryption lock/unlock, views |
 | `hooks/useSnapshots.ts` | aggregate snapshot list/add/remove/prune client |
+| `lib/ai/client.ts` | same-origin AI status/login/model/ask client |
+| `lib/ai/context.ts` | consent-aware HAR/evidence case builder |
+| `components/AiAssistant.tsx` | local login, model picker, consent, preview and answer UI |
+| `server/app.mjs` | optional same-origin AI companion HTTP routes |
+| `server/auth.mjs` | local AI account hashing, signed sessions, CSRF and rate limits |
+| `server/opencode.mjs` | Console model discovery, protocol selection and inference |
+| `server/prompt.mjs` | fixed system prompt and untrusted-evidence compaction |
 
 ## Trust boundaries
 
@@ -97,11 +117,15 @@ portal with focus management. Schema files are parsed lazily in the tab
    application runtime. Schema inspection adds `protobufjs`, `graphql` and
    `yaml`, loaded only when the user opens a schema and bundled locally. Icons
    and charts are hand-written SVG/CSS.
-4. **The network is not part of the app.** Production CSP blocks all connections
-   (`connect-src 'none'`). A user-clicked external request URL is a top-level
-   navigation, not an application data flow.
-5. **The server is a file server.** Nginx cannot upload, execute, proxy or write
-   application data; the root filesystem is read-only.
+4. **The network is not part of the core app.** The production CSP allows only
+   same-origin `connect-src 'self'`. A user-clicked external request URL is a
+   top-level navigation, not an application data flow. An optional same-origin
+   AI companion is the only runtime API; it is disabled unless configured and
+   requires explicit login and consent.
+5. **The server is a file server plus an optional narrow API.** Nginx serves the
+   static app and proxies only `/api/` to the AI companion. The companion is
+   internal-only, has no direct published port, and holds the local AI account and
+   OpenCode key. The root filesystem is read-only.
 6. **Local persistence is optional and scope-limited.** IndexedDB stores
    workspace notes/tags/annotations/saved views, optional console/OneGate
    evidence and aggregate snapshot metrics. It never stores HAR bodies, headers,
@@ -114,9 +138,10 @@ portal with focus management. Schema files are parsed lazily in the tab
    as text only, never executed or injected as HTML. They are correlated with
    confidence labels rather than treated as ground truth because page
    JavaScript and clients can forge log content.
-8. **AI is not part of the static app.** There is no provider key or runtime
-   network path. A future companion API must be same-origin, authenticated,
-   opt-in and server-side; see [AI_ASSIST.md](AI_ASSIST.md).
+8. **AI is optional and server-side.** The static app contains no provider key
+   or outbound provider call. A same-origin companion holds the local AI account,
+   session and OpenCode key; the browser calls only `/api/*` after explicit
+   consent. The default AI state is disabled.
 
 ## Local persistence
 
@@ -207,12 +232,13 @@ aid, not a compliance score.
 - Node 24 LTS in CI and the Docker build (`.nvmrc`).
 - `npm run build` typechecks then emits `dist/` (no source maps).
 - Docker multi-stage: Node build → `nginxinc/nginx-unprivileged` runtime, both
-  pinned by digest. The static image has no auth or AI credentials.
+  pinned by digest. The static image has no auth or AI credentials. The optional
+  `server/Dockerfile` builds a separate non-root AI companion image.
 - GitHub Actions: CI, HAR/ZIP/property fuzz tests, Playwright Chromium/Firefox/
   WebKit + axe accessibility checks, production-CSP worker/schema smoke test,
   synthetic benchmark, read-only container smoke test, CodeQL, and multi-arch
-  GHCR publishing with provenance/SBOM, critical Trivy scan and keyless cosign
-  signature.
+  GHCR publishing of both images with provenance/SBOM, critical Trivy scans and
+  keyless cosign signatures.
 - Authentication, passkeys and OpenCode/AI require an external proxy/IdP and a
   same-origin BFF; see [DEPLOYMENT.md](DEPLOYMENT.md) and [AI_ASSIST.md](AI_ASSIST.md).
 

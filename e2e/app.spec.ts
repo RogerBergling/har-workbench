@@ -118,6 +118,83 @@ test.describe('HAR Workbench', () => {
     await a11y(page, 'evidence')
   })
 
+  test('requires explicit AI consent and local login before asking', async ({ page }) => {
+    await page.route('**/api/ai/status', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        enabled: true,
+        configured: true,
+        authenticated: false,
+        user: null,
+        csrf: 'csrf-1',
+        allowRaw: true,
+        defaultModel: 'deepseek-v4.1-flash',
+        loginRequired: true,
+        reason: null,
+      }),
+    }))
+    await page.route('**/api/auth/login', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        enabled: true,
+        configured: true,
+        authenticated: true,
+        user: 'analyst',
+        csrf: 'csrf-2',
+        allowRaw: true,
+        defaultModel: 'deepseek-v4.1-flash',
+        loginRequired: true,
+        reason: null,
+      }),
+    }))
+    await page.route('**/api/ai/models', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        models: [{
+          id: 'deepseek-v4.1-flash',
+          name: 'DeepSeek V4.1 Flash',
+          provider: 'OpenCode',
+          protocol: 'chat-completions',
+          context: 1_000_000,
+          output: 384_000,
+          default: true,
+        }],
+        defaultModel: 'deepseek-v4.1-flash',
+        allowRaw: true,
+      }),
+    }))
+    await page.route('**/api/ai/explain', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        answer: 'The OneGate autostart explicitly requested blis.',
+        model: 'deepseek-v4.1-flash',
+        provider: 'OpenCode',
+        usage: {},
+      }),
+    }))
+
+    await page.goto('/')
+    await page.getByRole('button', { name: /Explore the demo capture/i }).click()
+    await page.getByRole('button', { name: 'Evidence', exact: true }).click()
+    await page.locator('input[aria-label="Import browser console log"]').setInputFiles('src/test/evidence/console.log')
+    await page.locator('input[aria-label="Import OneGate debug log"]').setInputFiles('src/test/evidence/onegate.log')
+    await page.getByRole('checkbox', { name: /Enable AI assistance for this session/ }).check()
+    await page.getByLabel('Local AI username').fill('analyst')
+    await page.getByLabel('Local AI password').fill('local-password-123')
+    await page.getByRole('button', { name: 'Sign in to AI', exact: true }).click()
+    await expect(page.getByText('AI account analyst')).toBeVisible()
+    await page.getByLabel('Question', { exact: true }).fill('Why did BLIS start?')
+    await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
+    await page.getByRole('checkbox', { name: /Send this evidence to OpenCode/ }).check()
+    await page.getByRole('button', { name: 'Ask AI', exact: true }).click()
+    await expect(page.getByText('The OneGate autostart explicitly requested blis.')).toBeVisible()
+    await a11y(page, 'ai assist')
+  })
+
   test('mobile navigation remains within the viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')

@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { makeRawEntry, makeRawHar, parseHar } from '../../test/fixtures'
+import type { EvidenceBundle } from '../evidence/types'
+import type { EvidenceInsight } from '../evidence/insights'
+import { buildAiCase } from './context'
+
+const insight: EvidenceInsight = {
+  id: 'console.cookie',
+  severity: 'warning',
+  title: 'Cookie rejected',
+  summary: 'jane@example.com cookie rejected',
+  why: 'Domain scope',
+  next: 'Inspect cookie',
+  sources: ['Browser console'],
+  entryIds: [1],
+}
+
+function evidence(): EvidenceBundle {
+  return {
+    version: 1,
+    files: [],
+    warnings: [],
+    console: [
+      {
+        id: 'console-1',
+        source: 'console',
+        timestampMs: null,
+        timestampLabel: '12:00:00',
+        level: 'error',
+        message: 'Cookie rejected for jane@example.com',
+        sourceUrl: 'https://example.com/app.js',
+        sourceLine: 1,
+        sourceColumn: 1,
+        stack: [],
+        raw: 'Cookie: SID=secret-value',
+        lineNumber: 1,
+      },
+    ],
+    onegate: [
+      {
+        id: 'onegate-1',
+        source: 'onegate',
+        timestampMs: null,
+        timestampLabel: '12:00:01',
+        thread: '1',
+        sessionRef: 'ref',
+        requestId: '565169',
+        method: 'GET',
+        uri: '/mg-local/autostart?resource=blis&uri=/&formfill=true',
+        host: 'blis.example.com',
+        requestHeaders: [],
+        cookies: [],
+        vhostId: '2',
+        responseStatus: 302,
+        responseHeaders: [],
+        location: 'https://blis.example.com/mg-local/cookie.html',
+        setCookies: [],
+        autostartResource: 'blis',
+        autostartUri: '/',
+        autostartFormFill: true,
+        autostartTopNav: false,
+        messages: ['Setting AutoStartInfo Resource: blis'],
+        raw: 'Cookie: SID=secret-value',
+        lineStart: 1,
+        lineEnd: 2,
+      },
+    ],
+  }
+}
+
+describe('AI case builder', () => {
+  it('builds a redacted summary by default', async () => {
+    const document = await parseHar(
+      makeRawHar([
+        makeRawEntry({ url: 'https://example.com/', resourceType: 'document' }),
+        makeRawEntry({ url: 'https://cdn.example.com/app.js', resourceType: 'script' }),
+      ]),
+    )
+    const result = buildAiCase(document, evidence(), [insight], false)
+    expect(result.mode).toBe('summary')
+    expect(result.console[0]?.message).not.toContain('jane@example.com')
+    expect(result.console[0]?.raw).toBeUndefined()
+    expect(result.onegate[0]?.raw).toBeUndefined()
+    expect(result.insights[0]?.summary).not.toContain('jane@example.com')
+  })
+
+  it('includes raw fields only in raw mode', async () => {
+    const document = await parseHar(makeRawHar([makeRawEntry()]))
+    const result = buildAiCase(document, evidence(), [insight], true)
+    expect(result.mode).toBe('raw')
+    expect(result.console[0]?.raw).toContain('SID=secret-value')
+    expect(result.onegate[0]?.raw).toContain('SID=secret-value')
+    expect(result.console[0]?.message).toContain('jane@example.com')
+  })
+})
