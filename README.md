@@ -22,7 +22,8 @@ companion is the only runtime API path, and it is disabled unless configured.
 
 ## Screenshots
 
-Synthetic demo capture; no real customer data is shown.
+Synthetic demo capture; no real customer data is shown. The AI screenshot uses
+mocked local `/api` responses, not a real OpenCode key or request.
 
 | Overview and triage | Phase-aware waterfall |
 | --- | --- |
@@ -32,9 +33,18 @@ Synthetic demo capture; no real customer data is shown.
 | --- | --- |
 | ![Request drawer with summary, security findings and workspace note](docs/screenshots/request-detail.png) | ![Evidence view correlating console and OneGate messages with explanations](docs/screenshots/evidence.png) |
 
-The evidence screenshot shows the new cross-source workflow: import a browser
+| AI assist: local account, model picker, consent and preview |
+| --- |
+| ![AI assist panel with DeepSeek model, local account, consent checkboxes and a mocked answer](docs/screenshots/ai-assist.png) |
+
+The evidence screenshot shows the cross-source workflow: import a browser
 console `.log` and OneGate debug `.log` beside the HAR, then inspect linked
 requests and deterministic explanations. See [docs/EVIDENCE.md](docs/EVIDENCE.md).
+
+The AI screenshot shows the optional server-side companion: one local AI
+account, selectable OpenCode GO model, session opt-in, per-question evidence
+consent, a separate raw-log checkbox and the exact payload preview. See
+[docs/AI_ASSIST.md](docs/AI_ASSIST.md).
 
 ## Why this exists
 
@@ -197,6 +207,50 @@ read-only root filesystem, no Linux capabilities, a 32 MiB `noexec,nosuid,nodev`
 `/tmp` tmpfs and a PID/memory ceiling. See
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for TLS,
 reverse-proxy and GHCR guidance.
+
+### Enable AI assist
+
+AI is disabled by default. The static app remains usable without it. To enable
+the local-account companion:
+
+```bash
+read -s AI_PASSWORD
+printf '%s' "$AI_PASSWORD" | node server/hash-password.mjs
+
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Set the printed values in `.env`:
+
+```dotenv
+AI_ENABLED=true
+AI_LOCAL_USER=analyst
+AI_LOCAL_PASSWORD_HASH=scrypt$...
+AI_SESSION_SECRET=...
+OPENCODE_API_KEY=oc_sk_...
+OPENCODE_DEFAULT_MODEL=deepseek-v4.1-flash
+```
+
+Use an OpenCode service-account key with `Models › Request`. The model list is
+fetched server-side, so the UI can switch among the GO models the workspace
+allows. For a local HTTP test only, set `AI_COOKIE_SECURE=false`; behind
+OneGate/TLS keep it `true`.
+
+```bash
+docker compose up -d --build
+```
+
+Route same-origin `/api/*` through OneGate to the app/nginx; the AI companion is
+internal-only and has no published port. The app shows an **AI assist** card in
+Evidence. The local AI login appears only when AI is enabled and is a second gate
+for `/api/ai/*`; OneGate remains the application-wide 2FA boundary.
+
+No AI request runs on import or page load. The UI requires session opt-in and a
+per-question **Send this evidence** checkbox. Raw console/OneGate logs require a
+separate checkbox for every question; the server also enforces `AI_ALLOW_RAW`.
+
+See [docs/AI_ASSIST.md](docs/AI_ASSIST.md) for the OpenCode endpoints, threat
+model, model selection, consent flow and deployment checklist.
 
 ### Local development
 
