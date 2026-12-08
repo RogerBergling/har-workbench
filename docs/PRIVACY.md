@@ -10,6 +10,8 @@ the application.
 - Parsing, normalization and analysis run in a Web Worker.
 - Secret/PII detection, redaction and report generation run in the tab; exports
   are built in a separate export Worker.
+- Optional browser console and OneGate debug logs can be imported for correlation.
+  They are parsed locally, never uploaded, and are treated as untrusted text.
 - The capture file itself is not persisted, uploaded, indexed, synced or logged
   by the app.
 
@@ -20,21 +22,28 @@ the application.
   investigation name, tags, notes, per-request annotations and saved request
   filter views. Workspace records can be AES-GCM encrypted with a passphrase;
   the passphrase is never stored.
+- Optional imported **console and OneGate evidence** can also be stored in that
+  workspace. Evidence logs may contain cookies, tokens, internal hostnames and
+  personal data. Persist them only with workspace encryption or with an explicit
+  plaintext warning; delete them when the investigation ends.
 - IndexedDB also stores aggregate regression snapshots: request count, transfer
   and content bytes, p95 duration/TTFB, error/cache/third-party rates and score
   counts. Snapshots are pruned after 90 days.
-- Workspace records and snapshots never contain HAR bodies, headers, cookies or
-  query values. Notes can still contain sensitive text; delete the workspace or
-  clear site data to remove them.
+- HAR bodies, headers, cookies and query values from the HAR itself are never
+  written to IndexedDB. Imported evidence is a separate, explicit source and can
+  contain those values; it is not covered by the “aggregate only” claim.
 - No cookies are set by the app.
 - No service worker or cache storage is installed by the app.
-- The loaded capture disappears on reload or “Close capture”. Workspace data
-  remains until deleted.
+- The loaded capture disappears on reload or “Close capture”. Workspace and
+  imported evidence remain until deleted.
 
 ## Network activity
 
 - The production CSP sets `connect-src 'none'`; the app has no `fetch`,
   `XMLHttpRequest`, WebSocket or telemetry code.
+- There is no AI/LLM integration in this image. Any future companion API must be
+  same-origin, opt-in and server-side; provider keys must never be shipped to the
+  browser. See [AI_ASSIST.md](AI_ASSIST.md).
 - There are no third-party scripts, fonts, analytics, pixels or CDN assets.
 - If a user explicitly clicks an external request URL in the drawer, the browser
   opens that URL in a new tab. That navigation is user-initiated and leaves the
@@ -83,10 +92,14 @@ If you self-host or share an instance:
 
 - keep the origin on loopback/private networking unless a TLS proxy and
   authentication are in place;
+- enforce authentication at the proxy/IdP, not in the static SPA;
 - do not add reverse-proxy request-body logging for HAR uploads (the app has no
   uploads);
-- decide a retention policy for exported HAR files and reports;
+- decide a retention policy for exported HAR files, reports and imported evidence
+  logs;
 - ensure operators understand that redaction is pattern-based.
+- never put an OpenCode/LLM API key in the browser or static container; see
+  [AI_ASSIST.md](AI_ASSIST.md).
 
 This document describes data handling, not legal compliance. Consult your privacy
 or legal team for GDPR/CCPA/HIPAA obligations in your environment.

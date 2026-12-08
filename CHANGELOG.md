@@ -3,6 +3,29 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-08
+
+### Added
+
+- Optional browser console and OneGate debug-log import with request correlation,
+  confidence labels and deterministic explanations for autostart, cookie scope,
+  vhost selection, redirects, CSP/CORS, module MIME failures, cookie rejection,
+  network errors and JavaScript exceptions.
+- OneGate request-block parsing groups noisy debug lines and keeps raw evidence
+  available without showing every timer/queue line as an event.
+- Encrypted local workspace persistence for imported evidence, with explicit
+  plaintext confirmation and masked raw output until “Reveal secrets”.
+- Console/OneGate evidence compare support in the Compare view.
+- Deployment documentation for proxy/IdP authentication, passkey boundaries and
+  the server-side OpenCode/AI companion contract.
+- Authorized penetration-testing guidance for host/vhost, cookie, redirect,
+  cache and SPA troubleshooting.
+
+### Changed
+
+- Workspace documentation now distinguishes aggregate HAR metadata from imported
+  evidence logs, which may contain headers, cookies and tokens.
+
 ## [1.0.0] - 2026-12-07
 
 First production-oriented local-first release.

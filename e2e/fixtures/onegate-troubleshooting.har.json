@@ -1,0 +1,175 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": { "name": "har-workbench-fixture", "version": "1.0" },
+    "pages": [
+      {
+        "startedDateTime": "2026-12-03T16:45:50.324Z",
+        "id": "page_1",
+        "title": "BLIS gateway bootstrap",
+        "pageTimings": { "onContentLoad": 900, "onLoad": 1400 }
+      }
+    ],
+    "entries": [
+      {
+        "pageref": "page_1",
+        "startedDateTime": "2026-12-03T16:45:50.324Z",
+        "time": 12,
+        "request": {
+          "method": "GET",
+          "url": "https://blis.apputv.jordbruksverket.se/mg-local/autostart?resource=blis&uri=/&formfill=true",
+          "httpVersion": "HTTP/2",
+          "headers": [
+            { "name": "Host", "value": "blis.apputv.jordbruksverket.se" },
+            { "name": "User-Agent", "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0" }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 420,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 302,
+          "statusText": "Found",
+          "httpVersion": "HTTP/2",
+          "cookies": [],
+          "headers": [
+            { "name": "Location", "value": "https://blis.apputv.jordbruksverket.se/mg-local/cookie.html" },
+            { "name": "Set-Cookie", "value": "SID=redacted; domain=.apputv.jordbruksverket.se; path=/; secure; HttpOnly; SameSite=None" }
+          ],
+          "content": { "size": 0, "mimeType": "text/html" },
+          "redirectURL": "https://blis.apputv.jordbruksverket.se/mg-local/cookie.html",
+          "headersSize": 480,
+          "bodySize": 0,
+          "_transferSize": 480
+        },
+        "cache": {},
+        "timings": { "blocked": 1, "dns": 2, "connect": 3, "ssl": 2, "send": 1, "wait": 4, "receive": 1 },
+        "serverIPAddress": "203.0.113.42",
+        "connection": "1842",
+        "_resourceType": "document",
+        "_initiator": { "type": "other" }
+      },
+      {
+        "pageref": "page_1",
+        "startedDateTime": "2026-12-03T16:45:50.500Z",
+        "time": 440,
+        "request": {
+          "method": "GET",
+          "url": "https://blis.apputv.jordbruksverket.se/assets/main.js",
+          "httpVersion": "HTTP/2",
+          "headers": [{ "name": "Accept", "value": "*/*" }],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 220,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/2",
+          "cookies": [],
+          "headers": [
+            { "name": "Content-Type", "value": "text/html" },
+            { "name": "Cache-Control", "value": "no-store" }
+          ],
+          "content": {
+            "size": 42,
+            "mimeType": "text/html",
+            "text": "<html><body>login required</body></html>"
+          },
+          "redirectURL": "",
+          "headersSize": 240,
+          "bodySize": 42,
+          "_transferSize": 282
+        },
+        "cache": {},
+        "timings": { "blocked": 2, "dns": 0, "connect": 0, "ssl": 0, "send": 1, "wait": 420, "receive": 12 },
+        "serverIPAddress": "203.0.113.42",
+        "connection": "1842",
+        "_resourceType": "script",
+        "_initiator": { "type": "parser", "url": "https://blis.apputv.jordbruksverket.se/" }
+      },
+      {
+        "pageref": "page_1",
+        "startedDateTime": "2026-12-03T16:45:50.550Z",
+        "time": 360,
+        "request": {
+          "method": "GET",
+          "url": "https://blis.apputv.jordbruksverket.se/",
+          "httpVersion": "HTTP/2",
+          "headers": [{ "name": "Accept", "value": "text/html" }],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 220,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/2",
+          "cookies": [],
+          "headers": [
+            { "name": "Content-Type", "value": "text/html" },
+            { "name": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'" }
+          ],
+          "content": {
+            "size": 92,
+            "mimeType": "text/html",
+            "text": "<html><body><script type=\"module\" src=\"/assets/main.js\"></script></body></html>"
+          },
+          "redirectURL": "",
+          "headersSize": 300,
+          "bodySize": 92,
+          "_transferSize": 392
+        },
+        "cache": {},
+        "timings": { "blocked": 1, "dns": 0, "connect": 0, "ssl": 0, "send": 1, "wait": 340, "receive": 12 },
+        "serverIPAddress": "203.0.113.42",
+        "connection": "1842",
+        "_resourceType": "document",
+        "_initiator": { "type": "other" }
+      },
+      {
+        "pageref": "page_1",
+        "startedDateTime": "2026-12-03T16:45:52.000Z",
+        "time": 210,
+        "request": {
+          "method": "GET",
+          "url": "https://prod.jordbruksverket.se/",
+          "httpVersion": "HTTP/2",
+          "headers": [{ "name": "Accept", "value": "text/html" }],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 220,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/2",
+          "cookies": [],
+          "headers": [
+            { "name": "Content-Type", "value": "text/html" },
+            { "name": "Cache-Control", "value": "no-store" }
+          ],
+          "content": {
+            "size": 52,
+            "mimeType": "text/html",
+            "text": "<html><body>BLIS first application</body></html>"
+          },
+          "redirectURL": "",
+          "headersSize": 280,
+          "bodySize": 52,
+          "_transferSize": 332
+        },
+        "cache": {},
+        "timings": { "blocked": 1, "dns": 8, "connect": 10, "ssl": 5, "send": 1, "wait": 180, "receive": 5 },
+        "serverIPAddress": "203.0.113.42",
+        "connection": "1843",
+        "_resourceType": "document",
+        "_initiator": { "type": "other" }
+      }
+    ]
+  }
+}

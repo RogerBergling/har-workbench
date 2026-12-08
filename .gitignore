@@ -36,6 +36,8 @@ Thumbs.db
 # Logs and coverage
 # ---------------------------------------------------------------------------
 *.log
+!src/test/evidence/*.log
+!e2e/fixtures/*.log
 .coverage
 .coverage.*
 htmlcov/

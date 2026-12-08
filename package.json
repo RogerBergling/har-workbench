@@ -1,7 +1,7 @@
 {
   "name": "har-workbench",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Offline-first HAR file workbench for deep troubleshooting, security review and statistics.",
   "license": "MIT",
   "type": "module",
@@ -19,6 +19,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:csp": "node scripts/csp-smoke.mjs",
+    "screenshots": "node scripts/capture-screenshots.mjs",
     "benchmark": "tsx scripts/benchmark.ts",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },

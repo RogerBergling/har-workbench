@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHarWorkspace } from './hooks/useHarWorkspace'
 import { useTheme } from './hooks/useTheme'
 import { useAccessibleScrollRegions } from './hooks/useAccessibleScrollRegions'
@@ -32,6 +32,18 @@ import { SecurityView } from './components/SecurityView'
 import { StatisticsView } from './components/StatisticsView'
 import { RequestDetail } from './components/RequestDetail'
 import { ExportDialog } from './components/ExportDialog'
+import { EvidenceView } from './components/EvidenceView'
+import { parseConsoleLog } from './lib/evidence/console'
+import { parseOneGateLog } from './lib/evidence/onegate'
+import { correlateEvidence } from './lib/evidence/correlate'
+import { buildEvidenceInsights } from './lib/evidence/insights'
+import {
+  EVIDENCE_MAX_CONSOLE_ENTRIES,
+  EVIDENCE_MAX_ONEGATE_ENTRIES,
+  emptyEvidenceBundle,
+  type EvidenceBundle,
+  type EvidenceKind,
+} from './lib/evidence/types'
 
 const TAB_ICONS: Record<TabId, IconName> = {
   overview: 'activity',
@@ -43,6 +55,7 @@ const TAB_ICONS: Record<TabId, IconName> = {
   simulators: 'sliders',
   protocols: 'terminal',
   statistics: 'chart',
+  evidence: 'file',
   workspace: 'book',
   compare: 'layers',
 }
@@ -59,15 +72,35 @@ export default function App(): React.ReactElement {
   const [focusSignal, setFocusSignal] = useState(0)
   const [revealSensitive, setRevealSensitive] = useState(false)
   const [schemas, setSchemas] = useState<SchemaLibrary>(EMPTY_SCHEMA_LIBRARY)
+  const [localEvidence, setLocalEvidence] = useState<EvidenceBundle | null>(null)
+  const [evidenceBusy, setEvidenceBusy] = useState(false)
+  const [evidenceError, setEvidenceError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const previousDocument = useRef<string | null>(null)
 
   const document = state.status === 'ready' ? state.document : null
   const analysis = state.status === 'ready' ? state.analysis : null
+  const baselineDocument = baseline.state.status === 'ready' ? baseline.state.document : null
   const baselineAnalysis =
     baseline.state.status === 'ready' ? baseline.state.analysis : null
   const workspace = useWorkspace(document)
+  const baselineWorkspace = useWorkspace(baselineDocument)
   const snapshots = useSnapshots()
+  const evidence =
+    workspace.status === 'locked'
+      ? null
+      : localEvidence ?? workspace.payload?.evidence ?? null
+  const evidenceCorrelation = useMemo(
+    () => (document && evidence ? correlateEvidence(document, evidence) : null),
+    [document, evidence],
+  )
+  const evidenceInsights = useMemo(
+    () =>
+      document && evidence && evidenceCorrelation
+        ? buildEvidenceInsights(document, evidence, evidenceCorrelation)
+        : [],
+    [document, evidence, evidenceCorrelation],
+  )
 
   const loadSchema = useCallback(async (file: File): Promise<void> => {
     try {
@@ -89,6 +122,84 @@ export default function App(): React.ReactElement {
       error: null,
     }))
   }, [])
+
+  const importEvidence = useCallback(
+    async (kind: EvidenceKind, file: File): Promise<void> => {
+      setEvidenceBusy(true)
+      setEvidenceError(null)
+      try {
+        const text = await file.text()
+        const current = localEvidence ?? workspace.payload?.evidence ?? emptyEvidenceBundle()
+        let next: EvidenceBundle
+        if (kind === 'console') {
+          const parsed = parseConsoleLog(text, file.name, file.size)
+          next = {
+            version: 1,
+            files: [...current.files, parsed.file].slice(-20),
+            console: [...current.console, ...parsed.entries].slice(-EVIDENCE_MAX_CONSOLE_ENTRIES),
+            onegate: current.onegate,
+            warnings: [...current.warnings, ...parsed.warnings].slice(-30),
+          }
+        } else {
+          const parsed = parseOneGateLog(text, file.name, file.size)
+          next = {
+            version: 1,
+            files: [...current.files, parsed.file].slice(-20),
+            console: current.console,
+            onegate: [...current.onegate, ...parsed.entries].slice(-EVIDENCE_MAX_ONEGATE_ENTRIES),
+            warnings: [...current.warnings, ...parsed.warnings].slice(-30),
+          }
+        }
+        setLocalEvidence(next)
+        if (workspace.status === 'ready' && workspace.encrypted) {
+          await workspace.saveEvidence(next)
+        }
+      } catch (error) {
+        setEvidenceError(
+          error instanceof Error ? error.message : 'Could not import the evidence file.',
+        )
+      } finally {
+        setEvidenceBusy(false)
+      }
+    },
+    [localEvidence, workspace],
+  )
+
+  const saveEvidenceToWorkspace = useCallback(
+    async (allowPlaintext: boolean): Promise<void> => {
+      if (!evidence) return
+      setEvidenceBusy(true)
+      setEvidenceError(null)
+      try {
+        await workspace.saveEvidence(evidence, allowPlaintext)
+      } catch (error) {
+        setEvidenceError(
+          error instanceof Error ? error.message : 'Could not save evidence to the workspace.',
+        )
+      } finally {
+        setEvidenceBusy(false)
+      }
+    },
+    [evidence, workspace],
+  )
+
+  const clearEvidence = useCallback(async (): Promise<void> => {
+    setEvidenceBusy(true)
+    setEvidenceError(null)
+    setLocalEvidence(null)
+    try {
+      if (workspace.status === 'ready' && workspace.payload?.evidence) {
+        await workspace.saveEvidence(null, true)
+      }
+    } catch (error) {
+      setEvidenceError(
+        error instanceof Error ? error.message : 'Could not clear evidence from the workspace.',
+      )
+    } finally {
+      setEvidenceBusy(false)
+    }
+  }, [workspace])
+
   const selectedEntry =
     document && selectedEntryId !== null
       ? document.entries.find((entry) => entry.id === selectedEntryId) ?? null
@@ -106,6 +217,8 @@ export default function App(): React.ReactElement {
     setSelectedEntryId(null)
     setExportOpen(false)
     setRevealSensitive(false)
+    setLocalEvidence(null)
+    setEvidenceError(null)
     resetBaseline()
   }, [state, resetBaseline])
 
@@ -344,6 +457,23 @@ export default function App(): React.ReactElement {
             {tab === 'statistics' ? (
               <StatisticsView analysis={analysis} onExport={() => setExportOpen(true)} />
             ) : null}
+            {tab === 'evidence' ? (
+              <EvidenceView
+                document={document}
+                evidence={evidence}
+                insights={evidenceInsights}
+                correlation={evidenceCorrelation}
+                workspaceStatus={workspace.status}
+                workspaceEncrypted={workspace.encrypted}
+                revealSensitive={revealSensitive}
+                busy={evidenceBusy}
+                error={evidenceError}
+                onImport={importEvidence}
+                onClear={clearEvidence}
+                onSave={saveEvidenceToWorkspace}
+                onOpenEntry={setSelectedEntryId}
+              />
+            ) : null}
             {tab === 'workspace' ? (
               <WorkspaceView
                 document={document}
@@ -363,6 +493,9 @@ export default function App(): React.ReactElement {
                 onResetBaseline={baseline.reset}
                 onOpenEntry={setSelectedEntryId}
                 snapshots={snapshots}
+                currentEvidence={evidence}
+                baselineEvidence={baselineWorkspace.payload?.evidence ?? null}
+                baselineEvidenceStatus={baselineWorkspace.status}
               />
             ) : null}
           </>
@@ -373,7 +506,7 @@ export default function App(): React.ReactElement {
         <footer className="app-footer">
           <span><Icon name="lock" size={13} /> Parsed and analyzed locally in this tab.</span>
           <span>Findings are heuristics · verify against server telemetry before changing production.</span>
-          <span className="mono">v1.0.0</span>
+          <span className="mono">v1.1.0</span>
         </footer>
       ) : null}
 
@@ -400,6 +533,16 @@ export default function App(): React.ReactElement {
               : undefined
           }
           schemas={schemas}
+          evidenceMatches={
+            selectedEntry && evidenceCorrelation
+              ? evidenceCorrelation.byEntry[selectedEntry.id]
+              : undefined
+          }
+          evidenceInsights={
+            selectedEntry
+              ? evidenceInsights.filter((insight) => insight.entryIds.includes(selectedEntry.id))
+              : []
+          }
         />
       ) : null}
       {document && analysis ? (

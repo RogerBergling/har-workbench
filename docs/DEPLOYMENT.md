@@ -28,7 +28,9 @@ The reference Compose service:
 - rotates logs.
 
 Do not add volumes, privileged mode, host networking or AppArmor/SELinux bypasses
-without a documented reason. None are needed.
+without a documented reason. None are needed. The static service does not read
+`.env` and has no API keys. Authentication and AI belong in front of it; see
+[Authentication](#authentication) and [AI assist](#ai-assist--opencode).
 
 ## Environment
 
@@ -38,9 +40,116 @@ without a documented reason. None are needed.
 | `HAR_WORKBENCH_BIND` | `127.0.0.1` | host bind address |
 | `HAR_WORKBENCH_PORT` | `8080` | host port |
 
-There are no application secrets. No `VITE_*` variable is required. Anything
-prefixed `VITE_` would be embedded in the public bundle; never put credentials in
-it.
+There are no application secrets in the static image. No `VITE_*` variable is
+required. Anything prefixed `VITE_` would be embedded in the public bundle;
+never put credentials in it.
+
+Optional authentication and AI credentials belong to a reverse proxy or a
+same-origin companion API/BFF, not to this container. See
+[Authentication](#authentication) and [AI assist](#ai-assist--opencode).
+
+## Authentication
+
+The published image has **no accounts, login screen, passkey support or
+server-side session**. It is a static artifact. If the workbench is reachable by
+anything other than your own loopback interface, enforce authentication in front
+of it.
+
+### Username/password at the proxy
+
+Use the proxy's native auth. Caddy:
+
+```caddyfile
+har.example.com {
+    basic_auth {
+        analyst $2a$14$<hash-from-caddy-hash-password>
+    }
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+nginx:
+
+```nginx
+location / {
+    auth_basic "HAR Workbench";
+    auth_basic_user_file /etc/nginx/har-workbench.htpasswd;
+    proxy_pass http://127.0.0.1:8080;
+}
+```
+
+Use TLS. Do not expose the origin container port publicly, and do not place the
+password or hash in `.env.example`, the repository or the frontend bundle.
+
+### Passkey / WebAuthn
+
+Passkeys require a relying-party domain, HTTPS, credential registration,
+recovery and session management. Use an identity provider that already
+implements them — for example an OIDC provider with WebAuthn support
+(Authentik, Authelia, Keycloak, Entra ID) or Cloudflare Access. The static app
+should receive only the authenticated request. It must never receive a passkey,
+private key or provider token.
+
+### Session and CSRF rules
+
+- TLS on every non-loopback path.
+- `Secure`, `HttpOnly`, `SameSite=Lax` or `Strict` session cookies; prefer the
+  `__Host-` prefix.
+- CSRF protection on state-changing BFF requests.
+- Rate limits, request-size limits and timeouts at the proxy/BFF.
+- Do not log raw HAR, console or OneGate content.
+- Keep the app container bound to loopback or a private network behind the
+  proxy.
+
+## AI assist / OpenCode
+
+The app currently has **no AI integration** and its CSP sets
+`connect-src 'none'`. Do not add an OpenCode/LLM API key to the browser bundle,
+IndexedDB, `.env` file mounted into the static image, or a `VITE_*` variable.
+
+A safe implementation requires a same-origin companion API/BFF:
+
+```text
+Browser → TLS/auth proxy → static app
+                        → /api/ai/* → BFF → OpenCode (server-side key)
+```
+
+The BFF is responsible for:
+
+- authenticating the analyst (password or passkey through an IdP);
+- validating CSRF and per-user authorization;
+- redacting HAR/console/OneGate data before any outbound request;
+- enforcing size, timeout and rate limits;
+- calling OpenCode with a key stored in a secret manager;
+- logging metadata and policy decisions, not raw evidence;
+- returning structured text with evidence citations.
+
+The UI must show a preview of exactly what will be sent and require an explicit
+send action. It must treat console/OneGate text as untrusted data to reduce
+prompt-injection risk. Deterministic evidence explanations remain available when
+AI is disabled.
+
+AI consent must be fail-closed:
+
+- a session-level “Enable AI assistance” toggle, default off;
+- a per-question “Send this evidence” checkbox, default off;
+- a separate per-question “Include raw logs” checkbox, default off;
+- a preview of files, request IDs, character count and raw/redacted mode;
+- no request on import, tab switch or page load.
+
+The BFF must reject missing `consent.accepted`, enforce its own raw-log policy,
+and never trust the browser to redact. Raw evidence is allowed only when the
+deployment explicitly enables it and the user confirms that specific request.
+
+If OneGate is the front door, authenticate the BFF with a signed OneGate
+assertion over a private network. Do not add a second form login unless that is
+an explicit product requirement. See
+[OneGate in front](AI_ASSIST.md#onegate-in-front).
+
+If and only if the BFF is same-origin, the CSP may change from
+`connect-src 'none'` to `connect-src 'self'`. Never use `connect-src *`, a
+provider origin or `unsafe-eval`. Full contract and threat model:
+[docs/AI_ASSIST.md](AI_ASSIST.md).
 
 ## TLS and exposure
 
@@ -134,8 +243,10 @@ The container already sends:
 - `Cross-Origin-Resource-Policy: same-origin`.
 
 Do not weaken or replace these headers at the proxy. If the proxy adds its own
-CSP, make sure it does not allow network connections or inline scripts and does
-not remove `worker-src 'self'`.
+CSP, make sure it does not allow arbitrary network connections or inline
+scripts and does not remove `worker-src 'self'`. If a same-origin AI companion
+is added later, the only intended CSP change is `connect-src 'none'` to
+`connect-src 'self'`; direct provider origins are not allowed.
 
 ## Updating
 
@@ -166,4 +277,5 @@ with the page open must reload to get a new asset version.
 | Blank page | browser console CSP; confirm assets load from same origin |
 | GHCR denied | package visibility or `docker login` |
 | Port already allocated | change `HAR_WORKBENCH_PORT` |
-| App can browse but cannot “fetch” | expected: CSP `connect-src 'none'` blocks runtime network |
+| App can browse but cannot “fetch” | expected while AI is disabled: CSP `connect-src 'none'` blocks runtime network |
+| AI/OpenCode ask fails | check same-origin BFF, CSP `connect-src 'self'`, auth session and server-side provider key; never add the key to the browser |

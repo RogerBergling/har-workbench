@@ -10,6 +10,9 @@ import {
   type EntryDiff,
 } from '../lib/compare'
 import { bodyDiffChanged, type BodyDiff } from '../lib/bodyDiff'
+import { diffEvidence } from '../lib/evidence/compare'
+import type { EvidenceBundle } from '../lib/evidence/types'
+import type { WorkspaceStatus } from '../hooks/useWorkspace'
 import { formatBytes, formatDate, formatDuration, formatNumber, formatPercent } from '../lib/format'
 import { safeParseUrl } from '../lib/url'
 import { Badge, Card, EmptyPanel, ProgressBar, SectionHeading, SeverityBadge, StatusBadge } from './ui'
@@ -160,6 +163,9 @@ export function CompareView({
   onResetBaseline,
   onOpenEntry,
   snapshots,
+  currentEvidence,
+  baselineEvidence,
+  baselineEvidenceStatus,
 }: {
   currentDocument: HarDocument
   currentAnalysis: Analysis
@@ -169,6 +175,9 @@ export function CompareView({
   onResetBaseline: () => void
   onOpenEntry: (id: number) => void
   snapshots: SnapshotHook
+  currentEvidence?: EvidenceBundle | null
+  baselineEvidence?: EvidenceBundle | null
+  baselineEvidenceStatus?: WorkspaceStatus
 }): React.ReactElement {
   const inputRef = useRef<HTMLInputElement>(null)
   const baselineDocument = baselineState.status === 'ready' ? baselineState.document : null
@@ -182,6 +191,10 @@ export function CompareView({
   const bodyDiffs = comparison?.bodyDiffs.filter(
     (diff) => bodyDiffChanged(diff.request) || bodyDiffChanged(diff.response),
   ) ?? []
+  const evidenceDiff = useMemo(
+    () => diffEvidence(baselineEvidence, currentEvidence),
+    [baselineEvidence, currentEvidence],
+  )
 
   return (
     <div className="view-stack">
@@ -288,6 +301,44 @@ export function CompareView({
           <Card>
             <SectionHeading title="Status changes" subtitle="Matched requests whose HTTP status or network failure state changed." icon="alert" />
             {comparison.statusChanges.length === 0 ? <p className="muted">No status changes.</p> : <DiffTable diffs={comparison.statusChanges} metric="status" onOpenEntry={onOpenEntry} />}
+          </Card>
+
+          <Card>
+            <SectionHeading
+              title="Evidence changes"
+              subtitle="Console and OneGate signatures added or resolved between the baseline and current capture. Matching is normalized by message/request shape, not exact timestamps."
+              icon="file"
+              actions={<Badge tone={evidenceDiff.consoleAdded.length + evidenceDiff.onegateAdded.length > 0 ? 'warn' : 'neutral'}>{formatNumber(evidenceDiff.current.console)} console · {formatNumber(evidenceDiff.current.onegate)} gateway</Badge>}
+            />
+            {!currentEvidence ? (
+              <p className="muted">No console or OneGate evidence is loaded for the current capture.</p>
+            ) : !baselineEvidence ? (
+              <p className="muted">
+                Baseline evidence is not available
+                {baselineEvidenceStatus === 'locked' ? ' because its workspace is locked' : ''}. Import console/OneGate logs while that capture is loaded, save them in its workspace, then compare again.
+              </p>
+            ) : (
+              <div className="compare-grid evidence-compare-grid">
+                <div>
+                  <h3 className="detail-subtitle">New in current <Badge tone="warn">{evidenceDiff.consoleAdded.length + evidenceDiff.onegateAdded.length}</Badge></h3>
+                  {evidenceDiff.consoleAdded.length + evidenceDiff.onegateAdded.length === 0 ? <p className="muted">No new console/gateway signatures.</p> : (
+                    <ul className="compare-findings">
+                      {evidenceDiff.consoleAdded.slice(0, 8).map((item) => <li key={`console-${item.key}`}><Badge tone="neutral">console</Badge><span>{item.label}</span><Badge tone="warn">{item.count}</Badge></li>)}
+                      {evidenceDiff.onegateAdded.slice(0, 8).map((item) => <li key={`onegate-${item.key}`}><Badge tone="accent">OneGate</Badge><span>{item.label}</span><Badge tone="warn">{item.count}</Badge></li>)}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h3 className="detail-subtitle">Resolved from baseline <Badge tone="good">{evidenceDiff.consoleResolved.length + evidenceDiff.onegateResolved.length}</Badge></h3>
+                  {evidenceDiff.consoleResolved.length + evidenceDiff.onegateResolved.length === 0 ? <p className="muted">No resolved console/gateway signatures.</p> : (
+                    <ul className="compare-findings">
+                      {evidenceDiff.consoleResolved.slice(0, 8).map((item) => <li key={`console-${item.key}`}><Badge tone="neutral">console</Badge><span>{item.label}</span><Badge tone="good">{item.count}</Badge></li>)}
+                      {evidenceDiff.onegateResolved.slice(0, 8).map((item) => <li key={`onegate-${item.key}`}><Badge tone="accent">OneGate</Badge><span>{item.label}</span><Badge tone="good">{item.count}</Badge></li>)}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
           </Card>
 
           <div className="compare-grid">

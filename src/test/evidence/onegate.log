@@ -1,0 +1,38 @@
+2026-12-03 17:45:50.324 WebReplyHandler 125990 (????-????) Trying to get next request...
+2026-12-03 17:45:50.324 WebRequestHandler 125990 Waiting for next request...
+2026-12-03 17:45:50.325 WebRequestHandler 125990 Got data from client, will try to read/parse request
+2026-12-03 17:45:50.325 WebRequestHandler 125990 127.0.0.1 Request line: (GET /mg-local/autostart?resource=blis&uri=/&formfill=true HTTP/1.1), charset: utf-8, port: 56386
+2026-12-03 17:45:50.325 WebRequestHandler 125990 Request: host: blis.apputv.jordbruksverket.se
+2026-12-03 17:45:50.325 WebRequestHandler 125990 Request: user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0 Safari/537.36
+2026-12-03 17:45:50.325 WebRequestHandler 125990 Request: cookie: nmstat=1cbb9a77; VHNAME=produtv.jordbruksverket.se
+2026-12-03 17:45:50.325 WebRequestHandler 125990 Request: x-ssl-protocol: TLSv1.3
+2026-12-03 17:45:50.325 WebRequestHandler 125990 RequestList.add: Host: blis.apputv.jordbruksverket.se, URI: /mg-local/autostart?resource=blis&uri=/&formfill=true (565169)
+2026-12-03 17:45:50.325 WebRequestHandler 125990 Adding request to the Request List...
+2026-12-03 17:45:50.326 WebReplyHandler 125990 DirectAuthHandler.getVhidOrDefault: Found vhostname from Cookie, vhid: 2
+2026-12-03 17:45:50.326 WebReplyHandler 125990 DirectAuthHandler.GetOrCreateSession: No available methods for resource mg-local/autostart
+2026-12-03 17:45:50.326 WebReplyHandler 125990 Try get Virtual host ID from resource in request.getHost(): blis.apputv.jordbruksverket.se
+2026-12-03 17:45:50.326 WebReplyHandler 125990 Virtual host ID: 2
+2026-12-03 17:45:50.326 WebReplyHandler 125990 No Reject request without sid pattern for resource blis, Path: /mg-local/autostart
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) Session.constructor: Setting originalSessionId to: 0000 VHID=2 RefID: riPw-tkUF
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) Got request for virtual host: 2
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) Set vhost from initial request
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) Request was an autostart request
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) Session: Set autostartinfo in session: [res="blis", uri="/", Methods: "null"]
+2026-12-03 17:45:50.328 WebReplyHandler 125990 AutoStartHelper.handleAutoStartRequest: Setting AutoStartInfo: Resource: blis, URI: /, FormFill: true, TopNav: false
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) Handled autostart request
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) New session ID: 01b48f...9835
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) Session: forcing update of SID cookie
+2026-12-03 17:45:50.328 WebReplyHandler 125990 (riPw-tkUF) Store URI for use after cookie check: /mg-local/autostart?resource=blis&uri=/&formfill=true
+2026-12-03 17:45:50.328 WebReplyHandler 125990 Sending headers with new Session ID
+2026-12-03 17:45:50.328 WebReplyHandler 125990 LOG: (blis.apputv.jordbruksverket.se) Redirect to cookie.html, Client IP: 172.20.1.133
+2026-12-03 17:45:50.328 WebReplyHandler 125990 Writing data to socket, size: 456
+HTTP/1.1 302 Found
+Date: Thu, 03 Dec 2026 16:45:50 GMT
+Set-Cookie: SID=01b48fb372; domain=.apputv.jordbruksverket.se; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: VHNAME=produtv.jordbruksverket.se; expires=Wed, 03-Dec-36 04:45:50 GMT; max-age=315576000; domain=.apputv.jordbruksverket.se; path=/; secure; HttpOnly; SameSite=None
+Location: https://blis.apputv.jordbruksverket.se/mg-local/cookie.html
+Connection: close
+
+2026-12-03 17:45:50.332 WebReplyHandler 125990 LOG: CREATED - (01b48f...9835) (172.20.1.133) (reason: normal_request)
+2026-12-03 17:45:50.332 WebReplyHandler 125990 Completed request Host: blis.apputv.jordbruksverket.se, URI: /mg-local/autostart?resource=blis&uri=/&formfill=true (565169)
+2026-12-03 17:45:50.333 WebRequestHandler 125990 Quit: WebReplyHandler.close()

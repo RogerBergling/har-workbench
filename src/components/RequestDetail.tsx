@@ -12,6 +12,8 @@ import { statusAdvice } from '../lib/statusCodes'
 import { maskUrlSecrets, safeExternalHref } from '../lib/url'
 import { analyzeProtocols, binaryPreview } from '../lib/protocols'
 import { decodeGrpcEntry, type GrpcDecoded, type SchemaLibrary } from '../lib/schema'
+import type { EntryEvidence } from '../lib/evidence/correlate'
+import type { EvidenceInsight } from '../lib/evidence/insights'
 import {
   Badge,
   CategoryBadge,
@@ -23,7 +25,7 @@ import {
 } from './ui'
 import { Icon } from './Icons'
 
-type DetailTab = 'summary' | 'headers' | 'content' | 'cookies' | 'timing' | 'security' | 'raw'
+type DetailTab = 'summary' | 'headers' | 'content' | 'cookies' | 'timing' | 'security' | 'evidence' | 'raw'
 
 const TABS: Array<{ id: DetailTab; label: string }> = [
   { id: 'summary', label: 'Summary' },
@@ -32,6 +34,7 @@ const TABS: Array<{ id: DetailTab; label: string }> = [
   { id: 'cookies', label: 'Cookies' },
   { id: 'timing', label: 'Timing' },
   { id: 'security', label: 'Security' },
+  { id: 'evidence', label: 'Evidence' },
   { id: 'raw', label: 'Raw' },
 ]
 
@@ -230,6 +233,8 @@ export function RequestDetail({
   annotationMessage,
   onSaveAnnotation,
   schemas,
+  evidenceMatches,
+  evidenceInsights = [],
 }: {
   entry: NormalizedEntry | null
   analysis: Analysis
@@ -241,6 +246,8 @@ export function RequestDetail({
   annotationMessage?: string
   onSaveAnnotation?: (text: string) => Promise<void>
   schemas?: SchemaLibrary | null
+  evidenceMatches?: EntryEvidence
+  evidenceInsights?: EvidenceInsight[]
 }): React.ReactElement | null {
   const [tab, setTab] = useState<DetailTab>('summary')
   const reveal = revealSensitive
@@ -327,6 +334,7 @@ export function RequestDetail({
     ? decodedPostData(entry.request.postData, 2_000_000)
     : null
   const displayOptions = DEFAULT_REDACTION_OPTIONS
+  const evidence = evidenceMatches ?? { console: [], onegate: [] }
   const displayUrl = reveal
     ? entry.url
     : redactText(maskUrlSecrets(entry.url), displayOptions)
@@ -940,6 +948,112 @@ export function RequestDetail({
                   </ul>
                 </div>
               ) : null}
+            </div>
+          ) : null}
+
+          {tab === 'evidence' ? (
+            <div className="detail-stack">
+              <div className="notice notice-info compact-notice">
+                <Icon name="layers" size={15} />
+                <span>
+                  Browser console and OneGate evidence are matched to this request by URL, host, path,
+                  method and time. “Approximate” means the link is useful but not exact.
+                </span>
+              </div>
+
+              {evidenceInsights.length > 0 ? (
+                <div className="evidence-insights">
+                  {evidenceInsights.map((insight) => (
+                    <article className={`evidence-insight evidence-insight-${insight.severity}`} key={insight.id}>
+                      <div className="evidence-insight-head">
+                        <Badge tone={insight.severity === 'critical' ? 'bad' : insight.severity === 'warning' ? 'warn' : 'info'}>
+                          {insight.severity}
+                        </Badge>
+                        <strong>{insight.title}</strong>
+                      </div>
+                      <p>{reveal ? insight.summary : redactText(insight.summary, displayOptions)}</p>
+                      <div className="evidence-explanation">
+                        <div><span>Why this can happen</span><p>{insight.why}</p></div>
+                        <div><span>What to check next</span><p>{insight.next}</p></div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="detail-section-head">
+                <h3>Browser console <Badge tone="neutral">{evidence.console.length}</Badge></h3>
+              </div>
+              {evidence.console.length === 0 ? (
+                <p className="muted">No console messages were correlated to this request.</p>
+              ) : (
+                <div className="evidence-detail-list">
+                  {evidence.console.map((item) => (
+                    <div className="evidence-detail-row" key={item.id}>
+                      <div className="evidence-detail-head">
+                        <Badge tone={item.level === 'error' ? 'bad' : item.level === 'warning' ? 'warn' : 'neutral'}>
+                          {item.level}
+                        </Badge>
+                        <span className="mono small">{item.timestampLabel ?? 'no timestamp'}</span>
+                        {item.sourceUrl ? <span className="muted small">{item.sourceUrl}</span> : null}
+                      </div>
+                      <p>{reveal ? item.message : redactText(item.message, displayOptions)}</p>
+                      <details>
+                        <summary>Raw console line</summary>
+                        {reveal ? (
+                          <pre className="code-preview small-code">{item.raw}</pre>
+                        ) : (
+                          <p className="muted small">Reveal secrets to inspect raw console output; it can contain tokens and personal data.</p>
+                        )}
+                      </details>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="detail-section-head">
+                <h3>OneGate <Badge tone="neutral">{evidence.onegate.length}</Badge></h3>
+              </div>
+              {evidence.onegate.length === 0 ? (
+                <p className="muted">No OneGate request block was correlated to this request.</p>
+              ) : (
+                <div className="evidence-detail-list">
+                  {evidence.onegate.map((item) => (
+                    <div className="evidence-detail-row" key={item.id}>
+                      <div className="evidence-detail-head">
+                        <Badge tone="accent">{item.method ?? 'request'}</Badge>
+                        {item.responseStatus !== null ? <Badge tone={item.responseStatus >= 400 ? 'bad' : 'neutral'}>{item.responseStatus}</Badge> : null}
+                        <span className="mono small">{item.timestampLabel ?? 'no timestamp'}</span>
+                        {item.vhostId ? <Badge tone="neutral">vhid {item.vhostId}</Badge> : null}
+                      </div>
+                      <p className="mono small">
+                        {reveal ? `${item.host ?? ''}${item.uri ?? ''}` : redactText(`${item.host ?? ''}${item.uri ?? ''}`, displayOptions)}
+                      </p>
+                      {item.autostartResource ? (
+                        <p className="small"><strong>Autostart:</strong> resource={item.autostartResource}, uri={reveal ? item.autostartUri ?? '/' : redactText(item.autostartUri ?? '/', displayOptions)}</p>
+                      ) : null}
+                      {item.location ? (
+                        <p className="small"><strong>Location:</strong> {reveal ? item.location : redactText(item.location, displayOptions)}</p>
+                      ) : null}
+                      {item.messages.length > 0 ? (
+                        <p className="muted small">
+                          {reveal
+                            ? item.messages.slice(0, 3).join(' · ')
+                            : redactText(item.messages.slice(0, 3).join(' · '), displayOptions)}
+                        </p>
+                      ) : null}
+                      <details>
+                        <summary>Raw OneGate block</summary>
+                        {reveal ? (
+                          <pre className="code-preview small-code">{item.raw}</pre>
+                        ) : (
+                          <p className="muted small">Reveal secrets to inspect the raw gateway block; it can contain cookies, tokens and internal hostnames.</p>
+                        )}
+                      </details>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : null}
 

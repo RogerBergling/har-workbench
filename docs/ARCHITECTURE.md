@@ -22,7 +22,7 @@ File input / drag-drop
         ▼
 [ Main thread: React views ]
   overview, requests, waterfall, critical path, diagnostics,
-  security, simulators, protocols, statistics, workspace, compare
+  security, simulators, protocols, statistics, evidence, workspace, compare
         │ export request
         ▼
 [ Worker: workers/export.worker.ts ]
@@ -32,9 +32,18 @@ File input / drag-drop
         ▼
   browser download
 
-Optional local memory (no capture data):
-  IndexedDB workspace notes/tags/annotations/saved views (optionally AES-GCM)
-  IndexedDB aggregate regression snapshots (90-day retention)
+Optional evidence (separate file imports, local only):
+  browser console .log + OneGate debug .log
+        │
+        ▼
+  lib/evidence parsers → request-block/console events
+  correlation by host, path, method, URL, time and request ID
+  deterministic explanations in the Evidence view and request drawer
+
+Optional local memory (no HAR bodies from the capture):
+  IndexedDB workspace notes/tags/annotations/saved views
+  optional encrypted console/OneGate evidence
+  aggregate regression snapshots (90-day retention)
 ```
 
 There is no routing dependency. Tabs are local state; a request drawer is a
@@ -63,6 +72,12 @@ portal with focus management. Schema files are parsed lazily in the tab
 | `lib/security/redactionAudit.ts` | profile policies, field-level audit, manifest metadata |
 | `lib/workspace/storage.ts` | IndexedDB workspaces/snapshots, capture keys, retention |
 | `lib/workspace/crypto.ts` | PBKDF2 + AES-GCM workspace encryption and payload validation |
+| `lib/evidence/console.ts` | best-effort browser console `.log` parsing, raw fallback, timestamps |
+| `lib/evidence/onegate.ts` | block parser for OneGate debug logs, vhost/session/autostart/response fields |
+| `lib/evidence/correlate.ts` | host/path/method/URL/time correlation with confidence labels |
+| `lib/evidence/insights.ts` | deterministic cross-source explanations (CSP, CORS, cookies, vhost, autostart) |
+| `lib/evidence/compare.ts` | console/OneGate signature diffs between baseline and current |
+| `lib/evidence/sanitize.ts` | re-validation of decrypted/imported evidence |
 | `lib/export.ts` | sanitized Markdown/JSON/CSV reports and downloads |
 | `lib/exportActions.ts` | worker-safe artifact construction and manifest hashing |
 | `workers/har.worker.ts` | off-main-thread parse + analysis with structured progress/errors |
@@ -87,11 +102,21 @@ portal with focus management. Schema files are parsed lazily in the tab
    navigation, not an application data flow.
 5. **The server is a file server.** Nginx cannot upload, execute, proxy or write
    application data; the root filesystem is read-only.
-6. **Local persistence is optional and scope-limited.** IndexedDB stores only
-   workspace notes/tags/annotations/saved views and aggregate snapshot metrics.
-   It never stores HAR bodies, headers, cookies or query values. Encrypted
-   workspaces use PBKDF2-SHA-256 (150k iterations) + AES-256-GCM; the passphrase
-   is held in memory only and is lost on reload/lock.
+6. **Local persistence is optional and scope-limited.** IndexedDB stores
+   workspace notes/tags/annotations/saved views, optional console/OneGate
+   evidence and aggregate snapshot metrics. It never stores HAR bodies, headers,
+   cookies or query values from the capture itself. Imported evidence is a
+   separate explicit source and may contain those values; it is masked in the UI
+   until reveal and should be encrypted at rest. Encrypted workspaces use
+   PBKDF2-SHA-256 (150k iterations) + AES-256-GCM; the passphrase is held in
+   memory only and is lost on reload/lock.
+7. **Imported evidence is hostile text.** Console and gateway logs are rendered
+   as text only, never executed or injected as HTML. They are correlated with
+   confidence labels rather than treated as ground truth because page
+   JavaScript and clients can forge log content.
+8. **AI is not part of the static app.** There is no provider key or runtime
+   network path. A future companion API must be same-origin, authenticated,
+   opt-in and server-side; see [AI_ASSIST.md](AI_ASSIST.md).
 
 ## Local persistence
 
@@ -102,6 +127,28 @@ IndexedDB content is untrusted. Aggregate snapshots contain the capture's
 summary/score metrics only and are pruned after 90 days. “Clear all local data”
 and workspace deletion remove these records; browser site-data clearing also
 removes them.
+
+Imported console/OneGate evidence is capped per bundle and stored only when the
+user chooses to save it. Plaintext persistence requires an explicit confirmation;
+encrypted workspaces are recommended. The parser keeps raw blocks bounded but raw
+logs can still contain credentials, so the Evidence view masks raw output until
+“Reveal secrets” is enabled.
+
+## Evidence correlation
+
+Correlation is deliberately conservative:
+
+- exact host + path + URL matches score highest;
+- method and close timestamps raise confidence;
+- with no console timestamps, URL/text matches are used and labelled
+  approximate;
+- OneGate timestamps are normalized to UTC using the HTTP `Date` header when
+  available, otherwise the browser timezone is stated;
+- OneGate debug lines are grouped into request blocks, and debug-only lines stay
+  in the raw block rather than being displayed as events.
+
+These are browser/gateway observations, not proof of server-side root cause. The
+UI keeps the distinction between observed evidence, hypothesis and next step.
 
 ## Normalization decisions
 
@@ -160,12 +207,14 @@ aid, not a compliance score.
 - Node 24 LTS in CI and the Docker build (`.nvmrc`).
 - `npm run build` typechecks then emits `dist/` (no source maps).
 - Docker multi-stage: Node build → `nginxinc/nginx-unprivileged` runtime, both
-  pinned by digest.
+  pinned by digest. The static image has no auth or AI credentials.
 - GitHub Actions: CI, HAR/ZIP/property fuzz tests, Playwright Chromium/Firefox/
   WebKit + axe accessibility checks, production-CSP worker/schema smoke test,
   synthetic benchmark, read-only container smoke test, CodeQL, and multi-arch
   GHCR publishing with provenance/SBOM, critical Trivy scan and keyless cosign
   signature.
+- Authentication, passkeys and OpenCode/AI require an external proxy/IdP and a
+  same-origin BFF; see [DEPLOYMENT.md](DEPLOYMENT.md) and [AI_ASSIST.md](AI_ASSIST.md).
 
 ## Extending
 

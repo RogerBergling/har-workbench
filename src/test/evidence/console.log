@@ -1,0 +1,6 @@
+2026-12-03T16:45:50.500Z error Failed to load module script: Expected a JavaScript module script but the server responded with a MIME type of "text/html". Strict MIME type checking is enforced for module scripts per HTML spec. https://blis.apputv.jordbruksverket.se/assets/main.js:1:1
+2026-12-03T16:45:51.000Z warning Cookie "SID" has been rejected because it is in a cross-site context and its SameSite=None was not set. https://blis.apputv.jordbruksverket.se/
+2026-12-03T16:45:52.000Z error Uncaught TypeError: Cannot read properties of undefined (reading 'start')
+    at bootstrap (https://blis.apputv.jordbruksverket.se/assets/main.js:42:17)
+    at https://blis.apputv.jordbruksverket.se/assets/main.js:88:3
+plain line without a timestamp

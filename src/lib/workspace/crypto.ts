@@ -5,6 +5,7 @@ import type {
   SavedView,
   WorkspacePayload,
 } from './types'
+import { sanitizeEvidenceBundle } from '../evidence/sanitize'
 
 const ITERATIONS = 150_000
 const SALT_BYTES = 16
@@ -152,5 +153,6 @@ export async function decryptWorkspace(
           )
         : {},
     savedViews: sanitizeSavedViews(record.savedViews),
+    evidence: sanitizeEvidenceBundle(record.evidence),
   }
 }

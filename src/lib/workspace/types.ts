@@ -1,3 +1,5 @@
+import type { EvidenceBundle } from '../evidence/types'
+
 export type SavedStatusFilter = 'all' | 'errors' | '2xx' | '3xx' | '4xx' | '5xx' | 'failed'
 export type SavedSortMode = 'start-asc' | 'duration-desc' | 'size-desc' | 'status-asc' | 'url-asc'
 
@@ -25,6 +27,7 @@ export interface WorkspacePayload {
   notes: string
   annotations: Record<string, string>
   savedViews: SavedView[]
+  evidence?: EvidenceBundle
 }
 
 export interface EncryptedWorkspace {

@@ -7,6 +7,12 @@ name: har-workbench
 #
 # A static HAR analyzer needs no database, no server-side secrets and no
 # writable storage. The container is intentionally locked down accordingly.
+#
+# Authentication and AI are NOT implemented inside this static container.
+# Put a TLS/authentication proxy in front of it and keep the origin port on
+# loopback. An OpenCode/LLM API key must live in a server-side companion, never
+# in this Compose file or in browser code. See docs/DEPLOYMENT.md and
+# docs/AI_ASSIST.md.
 
 services:
   har-workbench:

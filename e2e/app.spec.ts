@@ -106,6 +106,18 @@ test.describe('HAR Workbench', () => {
     await expect(page.getByText(/protobuf · 2 service/)).toBeVisible()
   })
 
+  test('imports console and OneGate evidence and explains the combined result', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Explore the demo capture/i }).click()
+    await page.getByRole('button', { name: 'Evidence', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Evidence', exact: true })).toBeVisible()
+    await page.locator('input[aria-label="Import browser console log"]').setInputFiles('src/test/evidence/console.log')
+    await page.locator('input[aria-label="Import OneGate debug log"]').setInputFiles('src/test/evidence/onegate.log')
+    await expect(page.getByText('OneGate autostarted “blis”')).toBeVisible()
+    await expect(page.getByText(/Gateway cookies are scoped to/)).toBeVisible()
+    await a11y(page, 'evidence')
+  })
+
   test('mobile navigation remains within the viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')

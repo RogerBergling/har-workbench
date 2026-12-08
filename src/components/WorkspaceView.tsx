@@ -33,6 +33,7 @@ function WorkspaceEditor({
     notes,
     annotations: payload.annotations,
     savedViews: payload.savedViews,
+    evidence: payload.evidence,
   })
 
   const save = async (): Promise<void> => {
@@ -60,7 +61,7 @@ function WorkspaceEditor({
   }
 
   const savePlain = async (): Promise<void> => {
-    if (!window.confirm('Remove workspace encryption and store these notes as plaintext in this browser?')) return
+    if (!window.confirm('Remove workspace encryption and store notes, annotations and any imported evidence as plaintext in this browser?')) return
     setSaving(true)
     setMessage(null)
     try {
@@ -208,9 +209,11 @@ export function WorkspaceView({
         <div>
           <strong>Workspace data does not leave this browser.</strong>
           <p>
-            Only notes, tags, annotations and aggregate capture metrics are persisted. HAR bodies, headers,
-            cookies and query values are never written to IndexedDB. Workspace notes can still contain sensitive
-            information; encrypt them with a passphrase if the device is shared.
+            Notes, tags, annotations, saved views and aggregate metrics are persisted. Optional console
+            and OneGate evidence logs can be stored only after you explicitly add them; they may contain
+            headers, cookies or tokens, so use workspace encryption and remove evidence when the
+            investigation ends. HAR bodies, headers, cookies and query values from the HAR itself are never
+            written to IndexedDB.
           </p>
         </div>
       </div>

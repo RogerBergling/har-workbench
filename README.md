@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.0.0** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.1.0** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -19,6 +19,22 @@ and no runtime network path for capture data. The production container also
 ships a `connect-src 'none'` Content Security Policy.
 
 ![HAR Workbench icon](public/icon.svg)
+
+## Screenshots
+
+Synthetic demo capture; no real customer data is shown.
+
+| Overview and triage | Phase-aware waterfall |
+| --- | --- |
+| ![Overview with investigation health, priority triage and capture metrics](docs/screenshots/overview.png) | ![Waterfall with per-request phases and third-party markers](docs/screenshots/waterfall.png) |
+
+| Request drawer | Combined HAR + console + OneGate evidence |
+| --- | --- |
+| ![Request drawer with summary, security findings and workspace note](docs/screenshots/request-detail.png) | ![Evidence view correlating console and OneGate messages with explanations](docs/screenshots/evidence.png) |
+
+The evidence screenshot shows the new cross-source workflow: import a browser
+console `.log` and OneGate debug `.log` beside the HAR, then inspect linked
+requests and deterministic explanations. See [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Why this exists
 
@@ -125,11 +141,25 @@ HAR Workbench is opinionated:
 
 ### Inspect
 
+- **Evidence import**: load browser console `.log` and OneGate debug `.log`
+  files beside the HAR. OneGate lines are grouped into request blocks; debug
+  noise stays in the raw block and is not shown as an event.
+- **Cross-source correlation**: match console messages and gateway requests by
+  host, path, method, URL and time, with `exact`, `likely` or `approximate`
+  confidence. Missing timestamps remain order/text-based rather than invented.
+- **Explanations**: deterministic insight cards for autostart parameters,
+  VHNAME/vhost selection, cookie scope, cross-host redirects, CSP/CORS, module
+  MIME failures, cookie rejection, network errors and uncaught JavaScript.
+- **Request-drawer evidence**: see the console and gateway lines linked to a
+  specific request without leaving the HAR context.
+- Console and OneGate evidence can be stored in an encrypted local workspace;
+  raw output is masked until **Reveal secrets** is enabled. See
+  [docs/EVIDENCE.md](docs/EVIDENCE.md).
 - Search and filter by URL, host, status, MIME, method, resource type, page,
   cache, third-party and slow thresholds.
 - Sortable, paginated request inventory.
-- Request drawer with summary, headers, content, cookies, timing, security and
-  raw debug metadata.
+- Request drawer with summary, headers, content, cookies, timing, security,
+  evidence and raw debug metadata.
 - Copy URL / headers / body / cURL (explicit, local clipboard action).
 
 ## Quick start
@@ -173,6 +203,8 @@ npx playwright install chromium   # once, for browser tests
 npm run test:e2e        # Chromium, Firefox and WebKit in CI
 npm run test:csp        # production CSP with workers and lazy schema chunks
 npm run benchmark       # synthetic 20k-entry parse/analysis benchmark
+# with `npm run preview -- --port 4173` running:
+npm run screenshots     # refresh README screenshots from the synthetic demo
 ```
 
 The production build is a static SPA in `dist/`. Serve it with any static file
@@ -206,6 +238,7 @@ src/
   lib/
     har/                 HAR types, normalization, limits
     analysis/            statistics, findings, scores, rule engine
+    evidence/            console/OneGate parsers, correlation and explanations
     security/            header/cookie audit, secrets, JWT, redaction
     workspace/           IndexedDB persistence and AES-GCM workspace crypto
     schema.ts            local protobuf/GraphQL/OpenAPI decoding helpers
@@ -218,7 +251,8 @@ scripts/benchmark.ts     synthetic performance and heap benchmark
 docker/nginx.conf        hardened static server, CSP and cache policy
 compose.yaml             read-only, non-root container
 .github/workflows/       CI, CodeQL, multi-arch GHCR publish
-docs/                    architecture, diagnostics, deployment, privacy
+docs/                    architecture, evidence, diagnostics, deployment, privacy,
+                         AI boundary and authorized-test guidance
 ```
 
 ## Security model in one minute
@@ -233,12 +267,19 @@ docs/                    architecture, diagnostics, deployment, privacy
 - No third-party scripts, fonts, images or analytics are loaded. The only
   network request is the one the user makes if they click an external request
   URL; a HAR never triggers it automatically.
+- There is no AI/LLM integration in this image. The CSP blocks runtime network
+  access. A future same-origin companion API is described in
+  [docs/AI_ASSIST.md](docs/AI_ASSIST.md); provider keys must never be shipped to
+  the browser.
 - Secret redaction is **best-effort**. Remove bodies entirely if you are unsure;
   no pattern scanner can prove a file is safe.
 - The container is non-root, read-only, capability-free and binds to loopback by
   default. TLS must be terminated in front of it.
 
 Full threat model and reporting instructions: [SECURITY.md](SECURITY.md).
+For authorized testing of your own application, see
+[docs/PENTEST.md](docs/PENTEST.md). For the auth/AI boundary, see
+[docs/AI_ASSIST.md](docs/AI_ASSIST.md).
 
 ## Understanding the numbers
 

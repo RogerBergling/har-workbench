@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { HarDocument } from '../lib/har/types'
+import type { EvidenceBundle } from '../lib/evidence/types'
+import { EVIDENCE_MAX_BUNDLE_BYTES } from '../lib/evidence/types'
+import { sanitizeEvidenceBundle } from '../lib/evidence/sanitize'
 import { decryptWorkspace, encryptWorkspace } from '../lib/workspace/crypto'
 import {
   captureKey,
@@ -37,6 +40,7 @@ export interface WorkspaceHook {
   saveAnnotation: (entryId: number, text: string) => Promise<void>
   saveSavedView: (name: string, filters: SavedViewFilters) => Promise<SavedView>
   deleteSavedView: (id: string) => Promise<void>
+  saveEvidence: (evidence: EvidenceBundle | null, allowPlaintext?: boolean) => Promise<void>
   remove: () => Promise<void>
 }
 
@@ -79,7 +83,10 @@ export function useWorkspace(document: HarDocument | null): WorkspaceHook {
           setPayload(null)
           setStatus('locked')
         } else {
-          setPayload(stored.payload ?? { ...EMPTY_WORKSPACE })
+          setPayload({
+            ...(stored.payload ?? { ...EMPTY_WORKSPACE }),
+            evidence: sanitizeEvidenceBundle(stored.payload?.evidence),
+          })
           setStatus('ready')
         }
       })
@@ -239,6 +246,25 @@ export function useWorkspace(document: HarDocument | null): WorkspaceHook {
     [payload, save],
   )
 
+  const saveEvidence = useCallback(
+    async (evidence: EvidenceBundle | null, allowPlaintext = false): Promise<void> => {
+      const current = payload ?? { ...EMPTY_WORKSPACE }
+      if (evidence && !recordRef.current?.encryption && !allowPlaintext) {
+        throw new Error('Encrypt the workspace before saving console or OneGate evidence.')
+      }
+      if (evidence) {
+        const bytes = new TextEncoder().encode(JSON.stringify(evidence)).byteLength
+        if (bytes > EVIDENCE_MAX_BUNDLE_BYTES) {
+          throw new Error(
+            `Evidence is ${(bytes / 1_000_000).toFixed(1)} MB; the workspace limit is ${(EVIDENCE_MAX_BUNDLE_BYTES / 1_000_000).toFixed(0)} MB.`,
+          )
+        }
+      }
+      await save({ ...current, evidence: evidence ?? undefined })
+    },
+    [payload, save],
+  )
+
   const remove = useCallback(async (): Promise<void> => {
     if (!key) return
     try {
@@ -268,6 +294,7 @@ export function useWorkspace(document: HarDocument | null): WorkspaceHook {
     saveAnnotation,
     saveSavedView,
     deleteSavedView,
+    saveEvidence,
     remove,
   }
 }

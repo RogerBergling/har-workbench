@@ -160,6 +160,10 @@ Replace these with product-specific budgets after collecting baselines.
    duplicates/polling and verify static cache headers.
 7. **Use the failing request as the unit of truth.** Everything is linked from a
    finding into the request drawer so the header/body/cookie state is visible.
+8. **Add console and gateway evidence when HTTP looks healthy.** Import the
+   browser console and OneGate debug log in the **Evidence** view. Deterministic
+   insight cards separate observed evidence from hypotheses and point to the next
+   check; see [EVIDENCE.md](EVIDENCE.md).
 
 ### Quick interpretations
 
