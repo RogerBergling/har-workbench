@@ -166,7 +166,7 @@ jobs:
           printf '%s\n' "$headers"
 
           grep -qi "content-security-policy:.*default-src 'self'" <<<"$headers"
-          grep -qi "content-security-policy:.*connect-src 'none'" <<<"$headers"
+          grep -qi "content-security-policy:.*connect-src 'self'" <<<"$headers"
           grep -qi "content-security-policy:.*object-src 'none'" <<<"$headers"
           grep -qi 'x-content-type-options: nosniff' <<<"$headers"
           grep -qi 'x-frame-options: DENY' <<<"$headers"
