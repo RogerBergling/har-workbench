@@ -68,6 +68,26 @@ secrets or a secret manager.
 
 ### Local AI account setup
 
+The easiest path is:
+
+```bash
+npm run ai:setup
+```
+
+The script prompts for the local username, password (twice, hidden) and OpenCode
+service-account key. It generates the scrypt hash and session secret, writes
+`.env` with mode `0600`, and never prints the secrets.
+
+If Node is not installed on the Docker host:
+
+```bash
+docker run --rm -it --user "$(id -u):$(id -g)" \
+  -v "$PWD:/app" -w /app node:24-alpine \
+  node server/setup-ai.mjs
+```
+
+Manual equivalent:
+
 ```bash
 cp .env.example .env
 read -s AI_PASSWORD

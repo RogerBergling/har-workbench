@@ -61,7 +61,25 @@ The password is never stored in plaintext. Login uses a `Secure` (in production)
 `HttpOnly`, `SameSite=Strict` session cookie, preferably `__Host-`-prefixed, and
 a CSRF token from `/api/ai/status`.
 
-Generate credentials locally:
+Generate credentials locally with the setup command:
+
+```bash
+npm run ai:setup
+```
+
+It prompts for the username, password (twice, hidden) and OpenCode key, then
+writes the scrypt hash, a generated session secret and `.env` with mode `0600`.
+It never prints the secrets.
+
+If Node is not installed on the Docker host:
+
+```bash
+docker run --rm -it --user "$(id -u):$(id -g)" \
+  -v "$PWD:/app" -w /app node:24-alpine \
+  node server/setup-ai.mjs
+```
+
+Manual equivalent:
 
 ```bash
 read -s AI_PASSWORD

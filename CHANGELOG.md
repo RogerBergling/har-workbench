@@ -3,6 +3,22 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-09
+
+### Added
+
+- One-command local AI setup: `npm run ai:setup` prompts for the username,
+  password and OpenCode service-account key, generates the scrypt hash and
+  session secret, and writes `.env` with `0600` permissions without printing
+  secrets.
+- AI request focus: mentioning `request 236` or `#236` in a question includes
+  that HAR request's method, host, path, status, redirect, initiator, timing and
+  transfer size in the AI payload. Headers and bodies are not included.
+
+### Changed
+
+- README and deployment docs now use the one-command setup as the primary path.
+
 ## [1.2.0] - 2026-12-08
 
 ### Added

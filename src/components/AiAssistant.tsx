@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { HarDocument } from '../lib/har/types'
 import type { EvidenceBundle } from '../lib/evidence/types'
 import type { EvidenceInsight } from '../lib/evidence/insights'
-import { buildAiCase } from '../lib/ai/context'
+import { buildAiCase, extractRequestNumbers } from '../lib/ai/context'
 import {
   askAi,
   getAiModels,
@@ -79,9 +79,10 @@ export function AiAssistant({
     }
   }, [status?.authenticated, status?.csrf, sessionEnabled])
 
+  const focusRequests = useMemo(() => extractRequestNumbers(question), [question])
   const caseData = useMemo(
-    () => buildAiCase(document, evidence, insights, rawConsent),
-    [document, evidence, insights, rawConsent],
+    () => buildAiCase(document, evidence, insights, rawConsent, focusRequests),
+    [document, evidence, insights, rawConsent, focusRequests],
   )
   const evidenceCount = evidence.console.length + evidence.onegate.length
   const canSend =
@@ -261,15 +262,22 @@ export function AiAssistant({
                 rows={4}
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
-                placeholder="Example: Why did prod.jordbruksverket.se load the first application instead of the target app?"
+                placeholder="Example: Why does request 236 take me to this site instead of the target app?"
               />
             </label>
+            <small className="ai-hint">
+              Mention a request number, such as “request 236”, to include its URL, status, redirect,
+              initiator and timing in the payload.
+            </small>
           </div>
 
           <div className="ai-evidence-summary">
             <span>{formatNumber(evidenceCount)} imported evidence events</span>
             <span>{formatNumber(insights.length)} deterministic insights</span>
             <span>{formatNumber(caseData.console.length + caseData.onegate.length)} events in this request</span>
+            {caseData.requests.length > 0 ? (
+              <span>{formatNumber(caseData.requests.length)} focused request{caseData.requests.length === 1 ? '' : 's'}</span>
+            ) : null}
           </div>
 
           <label className="ai-check">

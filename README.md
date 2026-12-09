@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.0** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.1** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -210,35 +210,43 @@ reverse-proxy and GHCR guidance.
 
 ### Enable AI assist
 
-AI is disabled by default. The static app remains usable without it. To enable
-the local-account companion:
+AI is disabled by default. The static app remains usable without it. The easiest
+setup is one command:
 
 ```bash
-read -s AI_PASSWORD
-printf '%s' "$AI_PASSWORD" | node server/hash-password.mjs
-
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+npm run ai:setup
 ```
 
-Set the printed values in `.env`:
+It prompts for:
 
-```dotenv
-AI_ENABLED=true
-AI_LOCAL_USER=analyst
-AI_LOCAL_PASSWORD_HASH=scrypt$...
-AI_SESSION_SECRET=...
-OPENCODE_API_KEY=oc_sk_...
-OPENCODE_DEFAULT_MODEL=deepseek-v4.1-flash
+- local AI username (default `admin`);
+- local AI password, entered twice and hidden;
+- OpenCode GO/service-account key, entered hidden (blank keeps the current key).
+
+It writes `.env` with a scrypt password hash, a generated session secret and
+`AI_ENABLED=true`. It does not print the password, hash or key. `.env` is ignored
+by Git and Docker.
+
+If Node is not installed on the Docker host:
+
+```bash
+docker run --rm -it --user "$(id -u):$(id -g)" \
+  -v "$PWD:/app" -w /app node:24-alpine \
+  node server/setup-ai.mjs
 ```
 
-Use an OpenCode service-account key with `Models › Request`. The model list is
-fetched server-side, so the UI can switch among the GO models the workspace
-allows. For a local HTTP test only, set `AI_COOKIE_SECURE=false`; behind
-OneGate/TLS keep it `true`.
+Then start:
 
 ```bash
 docker compose up -d --build
 ```
+
+Use an OpenCode service-account key with `Models › Request`. The model list is
+fetched server-side, so the UI can switch among the GO models the workspace
+allows. The default model is `deepseek-v4.1-flash`.
+
+For a local HTTP test only, set `AI_COOKIE_SECURE=false`. Behind OneGate/TLS keep
+it `true`.
 
 Route same-origin `/api/*` through OneGate to the app/nginx; the AI companion is
 internal-only and has no published port. The app shows an **AI assist** card in

@@ -1,5 +1,24 @@
 # Upgrading
 
+## To 1.2.1
+
+1. Pull/recreate the static and AI images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. To configure the local AI account, run:
+   ```bash
+   npm run ai:setup
+   ```
+   It prompts for the username, password and OpenCode key, writes the scrypt
+   hash and session secret to `.env`, and does not print them.
+3. AI questions can now mention request numbers, e.g. `Why does request 236 go
+   to this site?`. The payload includes that request's URL, status, redirect,
+   initiator, timing and transfer size; headers/bodies are excluded.
+4. Keep the AI companion internal and route same-origin `/api` through OneGate.
+
 ## To 1.2.0
 
 1. Pull the new static and AI images and recreate Compose:
@@ -11,10 +30,9 @@
 2. The static app now allows same-origin `/api` requests in its CSP. External
    provider origins remain blocked.
 3. AI is disabled by default. To enable it:
-   - create a local AI password hash with `node server/hash-password.mjs`;
-   - generate `AI_SESSION_SECRET`;
-   - set `AI_LOCAL_USER`, `AI_LOCAL_PASSWORD_HASH`, `AI_SESSION_SECRET`,
-     `OPENCODE_API_KEY` and `AI_ENABLED=true` in `.env`;
+   - run `npm run ai:setup` and follow the hidden prompts;
+   - it writes the local AI password hash, session secret, OpenCode key and
+     `AI_ENABLED=true` to `.env`;
    - keep the companion behind OneGate and route `/api` to it.
 4. The local AI account is a second gate only for the AI function. OneGate
    remains the application-wide 2FA boundary.

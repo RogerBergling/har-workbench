@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeRawEntry, makeRawHar, parseHar } from '../../test/fixtures'
 import type { EvidenceBundle } from '../evidence/types'
 import type { EvidenceInsight } from '../evidence/insights'
-import { buildAiCase } from './context'
+import { buildAiCase, extractRequestNumbers } from './context'
 
 const insight: EvidenceInsight = {
   id: 'console.cookie',
@@ -91,5 +91,34 @@ describe('AI case builder', () => {
     expect(result.console[0]?.raw).toContain('SID=secret-value')
     expect(result.onegate[0]?.raw).toContain('SID=secret-value')
     expect(result.console[0]?.message).toContain('jane@example.com')
+  })
+
+  it('extracts explicit request references and includes focused request details', async () => {
+    expect(extractRequestNumbers('Why does request 236 take me here?')).toEqual([236])
+    expect(extractRequestNumbers('Check #12 and request 3')).toEqual([3, 12])
+    expect(extractRequestNumbers('Status 236 is not a request reference')).toEqual([])
+
+    const document = await parseHar(
+      makeRawHar([
+        makeRawEntry({ url: 'https://example.com/first' }),
+        makeRawEntry({
+          url: 'https://example.com/target',
+          status: 302,
+          responseHeaders: [{ name: 'Location', value: 'https://example.com/login' }],
+          extra: { _initiator: { type: 'script', url: 'https://example.com/app.js' } },
+        }),
+      ]),
+    )
+    const result = buildAiCase(document, evidence(), [insight], false, [2])
+    expect(result.requests).toHaveLength(1)
+    expect(result.requests[0]).toMatchObject({
+      number: 2,
+      method: 'GET',
+      host: 'example.com',
+      status: 302,
+      redirect: 'https://example.com/login',
+      initiator: 'script',
+    })
+    expect(JSON.stringify(result.requests)).not.toContain('authorization')
   })
 })

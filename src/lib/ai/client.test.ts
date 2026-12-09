@@ -13,6 +13,7 @@ const caseData: AiCase = {
   har: { fileName: 'x.har', requests: 1, hosts: ['example.com'], failed: 0, thirdParty: 0 },
   insights: [],
   console: [],
+  requests: [],
   onegate: [],
   mode: 'summary',
 }

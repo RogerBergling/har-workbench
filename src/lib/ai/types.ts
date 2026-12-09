@@ -50,6 +50,23 @@ export interface AiCase {
     sourceUrl: string | null
     raw?: string
   }>
+  requests: Array<{
+    number: number
+    method: string
+    host: string
+    path: string
+    queryNames: string[]
+    status: number
+    statusText: string
+    mimeType: string
+    resourceType: string
+    durationMs: number
+    transferBytes: number
+    redirect: string | null
+    initiator: string | null
+    page: string | null
+    failed: boolean
+  }>
   onegate: Array<{
     timestamp: string | null
     host: string | null
