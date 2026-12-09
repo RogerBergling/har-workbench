@@ -4,6 +4,7 @@ import type { EvidenceInsight } from '../evidence/insights'
 import { getHeaderValue } from '../http'
 import { DEFAULT_REDACTION_OPTIONS, redactText } from '../security/redact'
 import type { AiCase } from './types'
+import type { Analysis } from '../analysis/types'
 
 const MAX_CONSOLE = 30
 const MAX_ONEGATE = 15
@@ -39,8 +40,7 @@ function focusedRequests(
   document: HarDocument,
   numbers: number[],
   raw: boolean,
-): AiCase['requests'] {
-  const requested = new Set(numbers)
+): AiCase['requests'] {  const requested = new Set(numbers)
   return document.entries
     .filter((entry) => requested.has(entry.index + 1))
     .slice(0, MAX_FOCUS_REQUESTS)
@@ -70,10 +70,99 @@ function focusedRequests(
     })
 }
 
+function buildReport(analysis: Analysis): AiCase['report'] {
+  const security = analysis.security
+  const severityOrder = { critical: 0, warning: 1, info: 2 } as const
+  const findings = [...analysis.findings]
+    .filter((finding) => finding.category === 'security' || finding.category === 'privacy')
+    .sort((left, right) => severityOrder[left.severity] - severityOrder[right.severity])
+    .slice(0, 30)
+    .map((finding) => ({
+      id: finding.id,
+      ruleId: finding.ruleId,
+      category: finding.category,
+      severity: finding.severity,
+      title: clean(finding.title),
+      summary: clean(finding.summary),
+      impact: clean(finding.impact),
+      recommendation: clean(finding.recommendation),
+      count: finding.evidence.count,
+      entryIds: finding.evidence.entryIds.slice(0, 40),
+    }))
+
+  return {
+    generatedAt: analysis.generatedAt,
+    scores: {
+      overall: analysis.scores.overall,
+      performance: analysis.scores.performance,
+      security: analysis.scores.security,
+      reliability: analysis.scores.reliability,
+      caching: analysis.scores.caching,
+      privacy: analysis.scores.privacy,
+    },
+    counts: {
+      findings: analysis.findings.filter((finding) => finding.severity !== 'info').length,
+      securityFindings: analysis.findings.filter(
+        (finding) => finding.category === 'security' && finding.severity !== 'info',
+      ).length,
+      privacyFindings: analysis.findings.filter(
+        (finding) => finding.category === 'privacy' && finding.severity !== 'info',
+      ).length,
+      secretRiskDetections:
+        security.secrets.severityCounts.critical + security.secrets.severityCounts.warning,
+    },
+    security: {
+      score: analysis.scores.security,
+      documents: security.documents,
+      secrets: {
+        total: security.secrets.total,
+        critical: security.secrets.severityCounts.critical,
+        warning: security.secrets.severityCounts.warning,
+        info: security.secrets.severityCounts.info,
+        kinds: Object.entries(security.secrets.kindCounts)
+          .map(([kind, value]) => ({
+            kind,
+            label: clean(value.label),
+            severity: value.severity,
+            category: value.category,
+            count: value.count,
+          }))
+          .sort((left, right) => severityOrder[left.severity] - severityOrder[right.severity] || right.count - left.count)
+          .slice(0, 20),
+        pii: { ...security.secrets.pii },
+      },
+      transport: { ...security.transport },
+      headerCoverage: security.headers.map((header) => ({
+        label: header.label,
+        present: header.present,
+        weak: header.weak,
+        total: header.total,
+      })),
+      csp: { ...security.csp },
+      hsts: { ...security.hsts },
+      cookieHygiene: security.cookies.slice(0, 10).map((cookie) => ({
+        name: clean(cookie.name),
+        domain: clean(cookie.domain),
+        count: cookie.count,
+        missingSecure: cookie.missingSecure,
+        missingHttpOnly: cookie.missingHttpOnly,
+        missingSameSite: cookie.missingSameSite,
+        sensitive: cookie.sensitive,
+      })),
+      corsWildcard: security.corsWildcard.length,
+      corsCredentialsWildcard: security.corsCredentialsWildcard,
+      basicAuth: security.basicAuth,
+      cacheableWithSetCookie: security.cacheableWithSetCookie,
+    },
+    findings,
+  }
+}
+
 export function buildAiCase(
   document: HarDocument,
   evidence: EvidenceBundle | null,
   insights: EvidenceInsight[],
+  analysis: Analysis,
   raw: boolean,
   focusRequestNumbers: number[] = [],
 ): AiCase {
@@ -124,6 +213,7 @@ export function buildAiCase(
     console: consoleEntries,
     requests,
     onegate: oneGateEntries,
+    report: buildReport(analysis),
     mode: raw ? 'raw' : 'summary',
   }
 }

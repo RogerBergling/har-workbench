@@ -3,6 +3,24 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.6] - 2026-12-09
+
+### Added
+
+- The AI payload now includes the app’s compact deterministic report: scores,
+  security summary (secret counts and kinds, transport, header/cookie coverage,
+  CSP/HSTS, CORS) and security/privacy findings with request IDs. Raw secret
+  values are never included.
+- AI assist shows the number of security detections in the report and offers a
+  **Review security findings** quick question.
+- The system prompt instructs the model to confirm or challenge the
+  deterministic findings and never answer zero when the report contains items.
+
+### Fixed
+
+- AI answers could say “zero security risks” even when the Security tab showed
+  findings, because the security report was not part of the AI payload.
+
 ## [1.2.5] - 2026-12-09
 
 ### Fixed

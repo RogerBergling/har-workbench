@@ -167,7 +167,14 @@ test.describe('HAR Workbench', () => {
       }),
     }))
     interface CapturedAiPayload {
-      case?: { console?: Array<{ message?: string; raw?: string }> }
+      case?: {
+        console?: Array<{ message?: string; raw?: string }>
+        report?: {
+          counts?: { secretRiskDetections: number }
+          security?: { secrets?: { total: number } }
+          findings?: unknown[]
+        }
+      }
     }
     const captured: { payload: CapturedAiPayload | null } = { payload: null }
     await page.route('**/api/ai/explain', (route) => {
@@ -214,6 +221,9 @@ test.describe('HAR Workbench', () => {
     expect(sentText).toContain('session=SID=keep-session')
     expect(sentPayload?.case?.console?.[0]?.message).toContain('password=password')
     expect(sentPayload?.case?.console?.[0]?.raw).toContain('password=password')
+    expect(sentPayload?.case?.report?.security?.secrets?.total).toBeGreaterThan(0)
+    expect(sentPayload?.case?.report?.counts?.secretRiskDetections).toBeGreaterThan(0)
+    expect(sentPayload?.case?.report?.findings?.length).toBeGreaterThan(0)
     await a11y(page, 'ai assist')
   })
 

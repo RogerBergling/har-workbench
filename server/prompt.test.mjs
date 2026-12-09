@@ -37,6 +37,24 @@ describe('AI prompt builder', () => {
     expect(JSON.stringify(safe)).toContain('Cookie: SID=secret')
   })
 
+  it('keeps report coverage fields that are not secret-bearing keys', () => {
+    const safe = sanitizeCase(
+      {
+        report: {
+          security: {
+            headerCoverage: [{ label: 'Content-Security-Policy', present: 1, weak: 0, total: 1 }],
+            cookieHygiene: [{ name: 'SID', missingSecure: 1 }],
+          },
+        },
+      },
+      false,
+    )
+    const text = JSON.stringify(safe)
+    expect(text).toContain('headerCoverage')
+    expect(text).toContain('cookieHygiene')
+    expect(text).toContain('Content-Security-Policy')
+  })
+
   it('rejects oversized case payloads', () => {
     expect(() => sanitizeCase({ value: 'x'.repeat(250_000) }, true)).toThrow(/too large/)
   })

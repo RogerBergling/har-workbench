@@ -1,5 +1,21 @@
 # Upgrading
 
+## To 1.2.6
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. AI questions now include the deterministic security report. Ask
+   **Review security findings** or “How many security risks do you see?” and the
+   answer should start with the app’s counts, then add any additional
+   observations separately.
+3. Secret values are not included; the report contains counts, kinds, locations,
+   header/cookie coverage and request IDs.
+4. No configuration change is required.
+
 ## To 1.2.5
 
 1. Pull/recreate both images:

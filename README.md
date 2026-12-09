@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.5** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.6** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -136,6 +136,9 @@ HAR Workbench is opinionated:
   `lösenord` and `losenord`, shows the count and locations, and replaces every
   detected value with the literal word `password` only in the outgoing AI
   payload. Tokens and session cookies are left unchanged.
+- Can confirm or challenge the app’s deterministic security report. Secret
+  values are never included; the report carries counts, kinds, coverage and
+  request IDs.
 - Exact payload preview before sending; no automatic call on import or tab load.
 - Same-origin `/api/ai/*` only; the browser never receives the OpenCode key.
 - Disabled by default; AI login exists only for the AI function.

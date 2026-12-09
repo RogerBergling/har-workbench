@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import type { HarDocument } from '../lib/har/types'
+import type { Analysis } from '../lib/analysis/types'
 import type { WorkspaceStatus } from '../hooks/useWorkspace'
 import type {
   EvidenceBundle,
@@ -143,6 +144,7 @@ function buildRows(
 
 export function EvidenceView({
   document,
+  analysis,
   evidence,
   insights,
   correlation,
@@ -157,6 +159,7 @@ export function EvidenceView({
   onOpenEntry,
 }: {
   document: HarDocument
+  analysis: Analysis
   evidence: EvidenceBundle | null
   insights: EvidenceInsight[]
   correlation: EvidenceCorrelation | null
@@ -435,7 +438,7 @@ export function EvidenceView({
         </>
       )}
 
-      <AiAssistant document={document} evidence={evidence} insights={insights} />
+      <AiAssistant document={document} analysis={analysis} evidence={evidence} insights={insights} />
 
       {evidence ? (
         <Card>

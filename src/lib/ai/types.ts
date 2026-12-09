@@ -79,5 +79,100 @@ export interface AiCase {
     messages: string[]
     raw?: string
   }>
+  report: {
+    generatedAt: string
+    scores: {
+      overall: number
+      performance: number
+      security: number
+      reliability: number
+      caching: number
+      privacy: number
+    }
+    counts: {
+      findings: number
+      securityFindings: number
+      privacyFindings: number
+      secretRiskDetections: number
+    }
+    security: {
+      score: number
+      documents: number
+      secrets: {
+        total: number
+        critical: number
+        warning: number
+        info: number
+        kinds: Array<{
+          kind: string
+          label: string
+          severity: string
+          category: string
+          count: number
+        }>
+        pii: { emails: number; cards: number; ssns: number }
+      }
+      transport: {
+        httpsRequests: number
+        httpRequests: number
+        httpsDocuments: number
+        httpDocuments: number
+        mixedContentEntries: number
+        activeMixedContentEntries: number
+        sensitiveOverHttp: number
+      }
+      headerCoverage: Array<{
+        label: string
+        present: number
+        weak: number
+        total: number
+      }>
+      csp: {
+        missing: number
+        present: number
+        reportOnly: number
+        weak: number
+        unsafeInline: number
+        unsafeEval: number
+        wildcard: number
+        missingObjectSrc: number
+        missingBaseUri: number
+        missingFrameAncestors: number
+      }
+      hsts: {
+        missing: number
+        present: number
+        weak: number
+        minMaxAge: number | null
+        includeSubDomains: number
+        preload: number
+      }
+      cookieHygiene: Array<{
+        name: string
+        domain: string
+        count: number
+        missingSecure: number
+        missingHttpOnly: number
+        missingSameSite: number
+        sensitive: boolean
+      }>
+      corsWildcard: number
+      corsCredentialsWildcard: number
+      basicAuth: number
+      cacheableWithSetCookie: number
+    }
+    findings: Array<{
+      id: string
+      ruleId: string
+      category: string
+      severity: string
+      title: string
+      summary: string
+      impact: string
+      recommendation: string
+      count: number
+      entryIds: number[]
+    }>
+  }
   mode: 'summary' | 'raw'
 }

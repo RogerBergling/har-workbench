@@ -9,12 +9,67 @@ import {
 } from './client'
 import type { AiCase } from './types'
 
+const report: AiCase['report'] = {
+  generatedAt: '2026-12-09T00:00:00.000Z',
+  scores: { overall: 0, performance: 0, security: 0, reliability: 0, caching: 0, privacy: 0 },
+  counts: { findings: 0, securityFindings: 0, privacyFindings: 0, secretRiskDetections: 0 },
+  security: {
+    score: 0,
+    documents: 0,
+    secrets: {
+      total: 0,
+      critical: 0,
+      warning: 0,
+      info: 0,
+      kinds: [],
+      pii: { emails: 0, cards: 0, ssns: 0 },
+    },
+    transport: {
+      httpsRequests: 0,
+      httpRequests: 0,
+      httpsDocuments: 0,
+      httpDocuments: 0,
+      mixedContentEntries: 0,
+      activeMixedContentEntries: 0,
+      sensitiveOverHttp: 0,
+    },
+    headerCoverage: [],
+    csp: {
+      missing: 0,
+      present: 0,
+      reportOnly: 0,
+      weak: 0,
+      unsafeInline: 0,
+      unsafeEval: 0,
+      wildcard: 0,
+      missingObjectSrc: 0,
+      missingBaseUri: 0,
+      missingFrameAncestors: 0,
+    },
+    hsts: {
+      missing: 0,
+      present: 0,
+      weak: 0,
+      minMaxAge: null,
+      includeSubDomains: 0,
+      preload: 0,
+    },
+    cookieHygiene: [],
+    corsWildcard: 0,
+    corsCredentialsWildcard: 0,
+    basicAuth: 0,
+    cacheableWithSetCookie: 0,
+  },
+  findings: [],
+}
+
 const caseData: AiCase = {
   har: { fileName: 'x.har', requests: 1, hosts: ['example.com'], failed: 0, thirdParty: 0 },
   insights: [],
   console: [],
   requests: [],
   onegate: [],
+  report,
   mode: 'summary',
 }
 

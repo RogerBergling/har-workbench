@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeRawEntry, makeRawHar, parseHar } from '../../test/fixtures'
+import { analyzeHar } from '../analysis/analyze'
 import type { EvidenceBundle } from '../evidence/types'
 import type { EvidenceInsight } from '../evidence/insights'
 import { buildAiCase, extractRequestNumbers } from './context'
@@ -76,7 +77,7 @@ describe('AI case builder', () => {
         makeRawEntry({ url: 'https://cdn.example.com/app.js', resourceType: 'script' }),
       ]),
     )
-    const result = buildAiCase(document, evidence(), [insight], false)
+    const result = buildAiCase(document, evidence(), [insight], analyzeHar(document), false)
     expect(result.mode).toBe('summary')
     expect(result.console[0]?.message).not.toContain('jane@example.com')
     expect(result.console[0]?.raw).toBeUndefined()
@@ -86,7 +87,7 @@ describe('AI case builder', () => {
 
   it('includes raw fields only in raw mode', async () => {
     const document = await parseHar(makeRawHar([makeRawEntry()]))
-    const result = buildAiCase(document, evidence(), [insight], true)
+    const result = buildAiCase(document, evidence(), [insight], analyzeHar(document), true)
     expect(result.mode).toBe('raw')
     expect(result.console[0]?.raw).toContain('SID=secret-value')
     expect(result.onegate[0]?.raw).toContain('SID=secret-value')
@@ -109,7 +110,7 @@ describe('AI case builder', () => {
         }),
       ]),
     )
-    const result = buildAiCase(document, evidence(), [insight], false, [2])
+    const result = buildAiCase(document, evidence(), [insight], analyzeHar(document), false, [2])
     expect(result.requests).toHaveLength(1)
     expect(result.requests[0]).toMatchObject({
       number: 2,
@@ -120,5 +121,24 @@ describe('AI case builder', () => {
       initiator: 'script',
     })
     expect(JSON.stringify(result.requests)).not.toContain('authorization')
+  })
+
+  it('includes the deterministic security report without exposing secret values', async () => {
+    const document = await parseHar(
+      makeRawHar([
+        makeRawEntry({
+          url: 'https://example.com/',
+          requestHeaders: [{ name: 'Authorization', value: 'Bearer secret-token' }],
+        }),
+      ]),
+    )
+    const analysis = analyzeHar(document)
+    const result = buildAiCase(document, null, [], analysis, false)
+    expect(result.report.security.secrets.total).toBeGreaterThan(0)
+    expect(result.report.security.secrets.kinds.length).toBeGreaterThan(0)
+    expect(result.report.findings.some((finding) => finding.category === 'security')).toBe(true)
+    const serialized = JSON.stringify(result.report)
+    expect(serialized).not.toContain('secret-token')
+    expect(serialized).not.toContain('rawValue')
   })
 })

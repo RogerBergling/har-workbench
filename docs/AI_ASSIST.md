@@ -190,7 +190,14 @@ Default summary mode sends:
 
 - HAR summary counts and hostnames;
 - deterministic insight IDs, titles, summaries and next steps;
+- the deterministic security report: scores, secret counts and kinds, transport,
+  header/cookie coverage, CSP/HSTS, CORS and security/privacy findings with
+  request IDs;
 - redacted console/OneGate messages and request metadata.
+
+The security report never contains raw secret values. The system prompt tells the
+model to confirm or challenge the app’s findings and to state the report counts
+before adding its own observations.
 
 A HAR alone is enough. Console and OneGate logs are optional and only add
 correlation detail. The **AI assist** card is in the Evidence view and is

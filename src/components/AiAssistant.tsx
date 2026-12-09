@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { HarDocument } from '../lib/har/types'
+import type { Analysis } from '../lib/analysis/types'
 import type { EvidenceBundle } from '../lib/evidence/types'
 import type { EvidenceInsight } from '../lib/evidence/insights'
 import { buildAiCase, extractRequestNumbers } from '../lib/ai/context'
@@ -30,10 +31,12 @@ interface PendingAiRequest {
 
 export function AiAssistant({
   document,
+  analysis,
   evidence,
   insights,
 }: {
   document: HarDocument
+  analysis: Analysis
   evidence: EvidenceBundle | null
   insights: EvidenceInsight[]
 }): React.ReactElement | null {
@@ -92,10 +95,21 @@ export function AiAssistant({
 
   const focusRequests = useMemo(() => extractRequestNumbers(question), [question])
   const caseData = useMemo(
-    () => buildAiCase(document, evidence, insights, rawConsent, focusRequests),
-    [document, evidence, insights, rawConsent, focusRequests],
+    () => buildAiCase(document, evidence, insights, analysis, rawConsent, focusRequests),
+    [document, evidence, insights, analysis, rawConsent, focusRequests],
   )
   const evidenceCount = (evidence?.console.length ?? 0) + (evidence?.onegate.length ?? 0)
+  const securityDetections =
+    analysis.security.secrets.severityCounts.critical +
+    analysis.security.secrets.severityCounts.warning
+
+  const askSecurityReview = (): void => {
+    setQuestion(
+      "Review the security findings in the captured report and confirm or challenge them. Start with the app's counts.",
+    )
+    setPasswordPrompt(null)
+    setPendingRequest(null)
+  }
   const canSend =
     sessionEnabled &&
     Boolean(status?.authenticated) &&
@@ -323,11 +337,17 @@ export function AiAssistant({
               Mention a request number, such as “request 236”, to include its URL, status, redirect,
               initiator and timing in the payload.
             </small>
+            <div className="inline-actions">
+              <button type="button" className="text-button" onClick={askSecurityReview}>
+                Review security findings
+              </button>
+            </div>
           </div>
 
           <div className="ai-evidence-summary">
             <span>{formatNumber(evidenceCount)} imported evidence events</span>
             <span>{formatNumber(insights.length)} deterministic insights</span>
+            <span>{formatNumber(securityDetections)} security detections in report</span>
             <span>{formatNumber(caseData.console.length + caseData.onegate.length)} events in this request</span>
             {caseData.requests.length > 0 ? (
               <span>{formatNumber(caseData.requests.length)} focused request{caseData.requests.length === 1 ? '' : 's'}</span>
