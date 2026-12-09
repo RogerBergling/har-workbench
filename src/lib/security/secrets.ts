@@ -3,6 +3,7 @@ import { decodedBody, decodedPostData } from '../content'
 import { headerValueLooksSecret, isSensitiveCookieName, isSensitiveHeaderName } from '../http'
 import { isSensitiveName, safeParseUrl } from '../url'
 import { inspectJwt, looksLikeJwt } from './jwt'
+import { isPaymentCardNumber } from './card'
 
 export type SecretSeverity = 'critical' | 'warning' | 'info'
 export type SecretCategory = 'credential' | 'token' | 'key' | 'pii' | 'cookie'
@@ -209,23 +210,6 @@ function addFinding(ctx: SecretsResult, seen: Set<string>, options: AddOptions):
   })
 }
 
-function luhnValid(value: string): boolean {
-  const digits = value.replace(/\D/g, '')
-  if (digits.length < 13 || digits.length > 19) return false
-  let sum = 0
-  let double = false
-  for (let i = digits.length - 1; i >= 0; i -= 1) {
-    let digit = digits.charCodeAt(i) - 48
-    if (double) {
-      digit *= 2
-      if (digit > 9) digit -= 9
-    }
-    sum += digit
-    double = !double
-  }
-  return sum % 10 === 0
-}
-
 function addJwt(
   ctx: SecretsResult,
   seen: Set<string>,
@@ -377,7 +361,7 @@ function scanPii(
   samples = 0
   for (const match of text.matchAll(/\b\d(?:[ -]?\d){12,18}\b/g)) {
     const value = match[0]
-    if (!value || !luhnValid(value)) continue
+    if (!value || !isPaymentCardNumber(value)) continue
     ctx.pii.cards += 1
     if (samples < 3) {
       addFinding(ctx, seen, {

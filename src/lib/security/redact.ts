@@ -7,6 +7,7 @@ import type {
 import { isSensitiveHeaderName } from '../http'
 import { registrableDomain } from '../domain'
 import { isSensitiveName, safeParseUrl } from '../url'
+import { isCardLike } from './card'
 
 export interface RedactionOptions {
   removeAuthHeaders: boolean
@@ -65,28 +66,11 @@ const SECRET_PATTERNS: Array<{ regex: RegExp; replacement: string }> = [
 const SECRET_KEYS =
   /^(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|token|authorization|session|session[_-]?id|sid|jwt|private[_-]?key|credit[_-]?card|card[_-]?number|ssn)$/i
 
-function luhnValid(value: string): boolean {
-  const digits = value.replace(/\D/g, '')
-  if (digits.length < 13 || digits.length > 19) return false
-  let sum = 0
-  let double = false
-  for (let i = digits.length - 1; i >= 0; i -= 1) {
-    let digit = digits.charCodeAt(i) - 48
-    if (double) {
-      digit *= 2
-      if (digit > 9) digit -= 9
-    }
-    sum += digit
-    double = !double
-  }
-  return sum % 10 === 0
-}
-
 function maskPii(text: string): string {
   return text
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,24}\b/gi, '[redacted-email]')
     .replace(/\b\d(?:[ -]?\d){12,18}\b/g, (candidate) =>
-      luhnValid(candidate) ? '[redacted-card]' : candidate,
+      isCardLike(candidate) ? '[redacted-card]' : candidate,
     )
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[redacted-ssn]')
 }

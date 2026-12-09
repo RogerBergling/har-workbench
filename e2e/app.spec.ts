@@ -177,9 +177,10 @@ test.describe('HAR Workbench', () => {
       }
     }
     const captured: { payload: CapturedAiPayload | null } = { payload: null }
-    await page.route('**/api/ai/explain', (route) => {
+    await page.route('**/api/ai/explain', async (route) => {
       captured.payload = route.request().postDataJSON() as CapturedAiPayload
-      return route.fulfill({
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
@@ -210,8 +211,21 @@ test.describe('HAR Workbench', () => {
     await expect(page.getByText(/2 password values found/)).toBeVisible()
     expect(captured.payload).toBeNull()
     await page.getByRole('button', { name: 'Replace passwords and send', exact: true }).click()
+    await expect(page.getByText('OpenCode is working…')).toBeVisible()
     await expect(page.getByText('The OneGate autostart explicitly requested blis.')).toBeVisible()
     await expect(page.getByText(/2 password values replaced/)).toBeVisible()
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export answer', exact: true }).click()
+    const download = await downloadPromise
+    const downloadPath = await download.path()
+    expect(downloadPath).toBeTruthy()
+    const { readFile } = await import('node:fs/promises')
+    const exported = await readFile(downloadPath!, 'utf8')
+    expect(exported).toContain('HAR Workbench AI answer')
+    expect(exported).toContain('Why did BLIS start?')
+    expect(exported).toContain('The OneGate autostart explicitly requested blis.')
+    expect(exported).toContain('deepseek-v4.1-flash')
 
     const sentPayload = captured.payload
     const sentText = JSON.stringify(sentPayload)

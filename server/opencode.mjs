@@ -10,7 +10,7 @@ export class AiError extends Error {
 }
 
 const SUPPORTED_PROTOCOLS = ['chat-completions', 'responses', 'messages', 'generate-content']
-const USER_AGENT = 'har-workbench/1.2.6'
+const USER_AGENT = 'har-workbench/1.2.7'
 
 let modelsCache = null
 
@@ -45,7 +45,18 @@ async function fetchJson(url, options, timeoutMs) {
     response = await fetch(url, { ...options, signal: timeoutSignal(timeoutMs) })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Network failure'
-    throw new AiError(502, 'opencode_unreachable', `OpenCode could not be reached: ${message}`)
+    const timedOut =
+      error instanceof Error &&
+      (error.name === 'AbortError' ||
+        error.name === 'TimeoutError' ||
+        /aborted|timed out|timeout/i.test(message))
+    throw new AiError(
+      timedOut ? 504 : 502,
+      timedOut ? 'opencode_timeout' : 'opencode_unreachable',
+      timedOut
+        ? `OpenCode did not answer before the ${Math.round(timeoutMs / 1_000)}s timeout. Increase AI_TIMEOUT_MS and retry.`
+        : `OpenCode could not be reached: ${message}`,
+    )
   }
   const text = await response.text()
   let data = null

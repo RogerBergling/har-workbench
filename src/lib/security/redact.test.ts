@@ -214,6 +214,16 @@ describe('redactHar', () => {
     expect(form).toContain('page=2')
   })
 
+  it('does not treat timestamp-like numbers as cards during redaction', () => {
+    const text = redactText(
+      'created 1779261618308 card 4111111111111111',
+      DEFAULT_REDACTION_OPTIONS,
+    )
+    expect(text).toContain('1779261618308')
+    expect(text).not.toContain('4111111111111111')
+    expect(text).toContain('[redacted-card]')
+  })
+
   it('anonymizes page titles and headers containing PII', async () => {
     const document = await parseHar(
       makeRawHar(

@@ -1,5 +1,20 @@
 # Upgrading
 
+## To 1.2.7
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. If `.env` contains `AI_TIMEOUT_MS=30000`, raise it to `120000` or remove the
+   line to use the new default. The maximum is `300000`.
+3. Allow up to 300 seconds for `/api/` in OneGate and any other reverse proxy.
+4. AI now receives the full deterministic report. Answers should reference the
+   app’s summary, findings and security counts. Secret values are still excluded.
+5. No other configuration change is required.
+
 ## To 1.2.6
 
 1. Pull/recreate both images:

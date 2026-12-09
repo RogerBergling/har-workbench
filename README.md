@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.6** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.7** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -136,9 +136,12 @@ HAR Workbench is opinionated:
   `lösenord` and `losenord`, shows the count and locations, and replaces every
   detected value with the literal word `password` only in the outgoing AI
   payload. Tokens and session cookies are left unchanged.
-- Can confirm or challenge the app’s deterministic security report. Secret
-  values are never included; the report carries counts, kinds, coverage and
-  request IDs.
+- Can confirm or challenge the app’s deterministic report. The AI receives
+  summary metrics, timing, distributions, domains, pages, cache, compression,
+  passed checks, warnings, security coverage and every finding. Secret values
+  are never included; the report carries counts, kinds, coverage and request IDs.
+- Live progress with elapsed seconds while waiting, and one-click Markdown
+  export of the question, answer, model and report counts.
 - Exact payload preview before sending; no automatic call on import or tab load.
 - Same-origin `/api/ai/*` only; the browser never receives the OpenCode key.
 - Disabled by default; AI login exists only for the AI function.
@@ -161,7 +164,7 @@ HAR Workbench is opinionated:
 
 - Secret scanning for authorization headers, cookies, JWTs, cloud/provider
   tokens, private keys, URL credentials and sensitive field names.
-- Pattern-based PII detection (emails, Luhn-valid cards, SSN-shaped values).
+- Pattern-based PII detection (emails, issuer-prefixed Luhn-valid cards, SSN-shaped values).
 - JWT expiry, `alg=none`, missing-signature and claim inspection.
 - Transport inspection: plaintext HTTP, mixed content, credentials over HTTP.
 - HTML security-header coverage: CSP, HSTS, `nosniff`, frame protection, referrer

@@ -150,6 +150,28 @@ describe('OpenCode client', () => {
     })
   })
 
+  it('reports a clear timeout instead of a generic network failure', async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith('/models')) {
+        return new Response(JSON.stringify(modelPayload()), { status: 200 })
+      }
+      const error = new Error('The operation was aborted due to timeout')
+      error.name = 'TimeoutError'
+      throw error
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      inferWithOpenCode(config(), {
+        modelId: 'deepseek-v4.1-flash',
+        prompt: { system: 'system', user: 'user' },
+        sessionId: 'session-test-1',
+      }),
+    ).rejects.toMatchObject({
+      code: 'opencode_timeout',
+      message: expect.stringContaining('AI_TIMEOUT_MS'),
+    })
+  })
+
   it('rejects unknown models instead of silently using another model', async () => {
     vi.stubGlobal(
       'fetch',

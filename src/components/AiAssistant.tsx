@@ -13,6 +13,7 @@ import {
 } from '../lib/ai/client'
 import type { AiAnswer, AiCase, AiModel, AiStatus } from '../lib/ai/types'
 import { findPasswords, replacePasswords, type PasswordFinding } from '../lib/ai/passwords'
+import { downloadText, reportBaseName } from '../lib/export'
 import { formatNumber } from '../lib/format'
 import { Badge, Card, SectionHeading } from './ui'
 import { Icon } from './Icons'
@@ -51,11 +52,26 @@ export function AiAssistant({
   const [sendConsent, setSendConsent] = useState(false)
   const [rawConsent, setRawConsent] = useState(false)
   const [answer, setAnswer] = useState<AiAnswer | null>(null)
+  const [answerContext, setAnswerContext] = useState<{
+    question: string
+    rawEvidence: boolean
+  } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [askingSince, setAskingSince] = useState<number | null>(null)
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [passwordPrompt, setPasswordPrompt] = useState<PasswordFinding[] | null>(null)
   const [pendingRequest, setPendingRequest] = useState<PendingAiRequest | null>(null)
   const [passwordNote, setPasswordNote] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (askingSince === null) return
+    const tick = (): void => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - askingSince) / 1_000)))
+    }
+    const timer = window.setInterval(tick, 1_000)
+    return () => window.clearInterval(timer)
+  }, [askingSince])
 
   useEffect(() => {
     let cancelled = false
@@ -162,11 +178,13 @@ export function AiAssistant({
         setModels([])
         setModel('')
         setAnswer(null)
+        setAnswerContext(null)
         setSendConsent(false)
         setRawConsent(false)
         setPasswordPrompt(null)
         setPendingRequest(null)
         setPasswordNote(null)
+        setAskingSince(null)
       })
       .catch((reason: unknown) => setError(errorMessage(reason)))
       .finally(() => setBusy(false))
@@ -175,6 +193,8 @@ export function AiAssistant({
   const sendRequest = (request: PendingAiRequest): void => {
     if (!status.csrf) return
     setBusy(true)
+    setElapsedSeconds(0)
+    setAskingSince(Date.now())
     setError(null)
     setAnswer(null)
     void askAi({
@@ -184,9 +204,18 @@ export function AiAssistant({
       rawEvidence: request.rawEvidence,
       caseData: request.caseData,
     })
-      .then((result) => setAnswer(result))
+      .then((result) => {
+        setAnswer(result)
+        setAnswerContext({
+          question: request.question,
+          rawEvidence: request.rawEvidence,
+        })
+      })
       .catch((reason: unknown) => setError(errorMessage(reason)))
-      .finally(() => setBusy(false))
+      .finally(() => {
+        setBusy(false)
+        setAskingSince(null)
+      })
   }
 
   const send = (): void => {
@@ -218,6 +247,42 @@ export function AiAssistant({
     setPasswordPrompt(null)
     setPendingRequest(null)
     setPasswordNote(null)
+  }
+
+  const exportAnswer = (): void => {
+    if (!answer) return
+    const asked = answerContext?.question ?? question.trim()
+    const raw = answerContext?.rawEvidence ?? rawConsent
+    const securityDetections =
+      analysis.security.secrets.severityCounts.critical +
+      analysis.security.secrets.severityCounts.warning
+    const findings = analysis.findings.filter((finding) => finding.severity !== 'info').length
+    const lines = [
+      '# HAR Workbench AI answer',
+      '',
+      `- Capture: ${document.fileName}`,
+      `- Model: ${answer.model}`,
+      `- Provider: ${answer.provider}`,
+      `- Evidence mode: ${raw ? 'raw console and OneGate logs included' : 'summary only'}`,
+      `- Exported: ${new Date().toISOString()}`,
+      `- Deterministic report: ${securityDetections} security detection${securityDetections === 1 ? '' : 's'} (critical + warning), ${findings} finding${findings === 1 ? '' : 's'} (critical + warning)`,
+      '',
+      '## Question',
+      '',
+      asked || '(no question text)',
+      '',
+      '## Answer',
+      '',
+      answer.answer,
+      '',
+      '> This is a hypothesis, not a verdict. Verify against server, gateway and identity-provider telemetry before changing production.',
+      '',
+    ]
+    downloadText(
+      lines.join('\n'),
+      `${reportBaseName(document)}-ai-answer.md`,
+      'text/markdown;charset=utf-8',
+    )
   }
 
   return (
@@ -441,11 +506,35 @@ export function AiAssistant({
             </span>
           </div>
 
+          {askingSince !== null ? (
+            <div className="ai-progress" role="status" aria-live="polite">
+              <div className="ai-progress-head">
+                <span>OpenCode is working…</span>
+                <span>{elapsedSeconds}s</span>
+              </div>
+              <div className="ai-progress-track" role="progressbar" aria-label="Waiting for AI response">
+                <span className="ai-progress-bar" />
+              </div>
+              <small>
+                {elapsedSeconds >= 30
+                  ? 'Still waiting for the model. Large captures and reasoning models can take a while.'
+                  : 'The deterministic report and selected evidence have been sent. Waiting for the model.'}
+              </small>
+            </div>
+          ) : null}
+
           {answer ? (
             <div className="ai-answer-wrap">
               <div className="ai-answer-head">
                 <strong>AI response</strong>
                 <Badge tone="neutral">{answer.model}</Badge>
+                <button
+                  type="button"
+                  className="text-button ai-export"
+                  onClick={exportAnswer}
+                >
+                  <Icon name="download" size={13} /> Export answer
+                </button>
               </div>
               <div className="ai-answer" role="status">{answer.answer}</div>
               <p className="muted small">

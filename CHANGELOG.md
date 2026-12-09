@@ -3,6 +3,30 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.7] - 2026-12-09
+
+### Added
+
+- AI requests now include the full compact deterministic analysis report:
+  summary metrics, scores, timing, distributions, domains, pages, cache,
+  compression, passed checks, warnings, security coverage and every finding.
+  Raw secret values remain excluded.
+- The report is capped (top distributions/domains/pages, 50 findings, 40 passed
+  checks) to stay well below the input limit.
+- AI assist shows an indeterminate progress bar with elapsed seconds while a
+  request is running, and a **Export answer** action that downloads the question,
+  answer, model and report counts as Markdown.
+
+### Fixed
+
+- Payment-card findings now require a known issuer prefix in addition to the
+  Luhn checksum. Luhn-valid identifiers such as a 16-digit reference number, and
+  13-digit Unix timestamps in milliseconds, are no longer reported as critical
+  card numbers. Redaction remains conservative for unknown Luhn-valid numbers.
+- AI inference timeout now defaults to 120 seconds instead of 30 seconds, with a
+  300-second maximum. nginx allows 300 seconds for `/api/`. Timeout errors now
+  say to increase `AI_TIMEOUT_MS` instead of “could not be reached”.
+
 ## [1.2.6] - 2026-12-09
 
 ### Added

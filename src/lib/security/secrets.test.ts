@@ -79,6 +79,20 @@ describe('scanSecrets', () => {
     expect(card?.maskedValue).toContain('1111')
   })
 
+  it('does not flag Luhn-valid timestamps or non-card identifiers as cards', async () => {
+    const entry = makeRawEntry({
+      responseText: JSON.stringify({
+        createdAt: 1779261618308,
+        reference: '1455485964726021',
+      }),
+      responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+    })
+    const document = await parseHar(makeRawHar([entry]))
+    const result = scanSecrets(document.entries, now)
+    expect(result.pii.cards).toBe(0)
+    expect(result.kindCounts['pii-card']).toBeUndefined()
+  })
+
   it('returns an empty, safe result for clean traffic', async () => {
     const entry = makeRawEntry({
       responseText: '{"message":"hello"}',

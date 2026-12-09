@@ -179,6 +179,9 @@ The UI shows:
 - a JSON preview of exactly what will be sent;
 - a password review with the number and locations of detected password values,
   before any payload leaves the browser;
+- a progress bar with elapsed seconds while the model is working;
+- **Export answer** to download the question, answer, model, evidence mode and
+  report counts as Markdown;
 - a warning that raw logs may contain cookies, tokens and personal data.
 
 No request runs on import, tab switch or page load. The question and answer are
@@ -193,6 +196,8 @@ Default summary mode sends:
 - the deterministic security report: scores, secret counts and kinds, transport,
   header/cookie coverage, CSP/HSTS, CORS and security/privacy findings with
   request IDs;
+- the full compact deterministic report: summary metrics, timing, distributions,
+  domains, pages, cache, compression, passed checks, warnings and every finding;
 - redacted console/OneGate messages and request metadata.
 
 The security report never contains raw secret values. The system prompt tells the
@@ -273,7 +278,7 @@ and `base-uri 'none'`. Do not use `connect-src *`, a provider origin or
 | `AI_SESSION_TTL_MINUTES` | default `480` |
 | `AI_ALLOW_RAW` | default `false`; server-side raw-log allowance |
 | `AI_MAX_INPUT_BYTES` | default `200000` |
-| `AI_TIMEOUT_MS` | default `30000` |
+| `AI_TIMEOUT_MS` | default `120000`; maximum `300000` |
 | `AI_LOGIN_MAX_ATTEMPTS` | default `8` per window |
 | `AI_LOGIN_WINDOW_MINUTES` | default `15` |
 | `AI_RATE_LIMIT_PER_MINUTE` | default `20` |
@@ -300,9 +305,13 @@ and `base-uri 'none'`. Do not use `connect-src *`, a provider origin or
 - **`OpenCode request failed: ... MissingSessionID`** — OpenCode Go requires the
   `x-opencode-session` header. Use 1.2.4 or newer; older versions fail with
   HTTP 400 before inference starts.
-- **Another HTTP 400 with a provider message** — 1.2.4 shows the provider’s
-  nested error type and message and writes it to the AI container log. Check
-  model access, privacy/region settings and usage limits.
+- **`OpenCode request failed: ...` or a timeout** — 1.2.4 shows the provider’s
+  nested error type and message and writes it to the AI container log. A timeout
+  means the model did not finish within `AI_TIMEOUT_MS`; the default is now 120
+  seconds and the maximum is 300 seconds. Increase it and recreate the AI
+  container. Also allow at least 300 seconds in OneGate and any reverse proxy.
+- **Another HTTP 400 with a provider message** — check model access,
+  privacy/region settings and usage limits.
 - **`/api/ai/status` returns 502** — the AI container is not running or is not
   reachable from nginx on the same Docker network.
 - **Login works but the answer is empty** — check the model selected in the UI

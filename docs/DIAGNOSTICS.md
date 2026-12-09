@@ -131,7 +131,7 @@ Replace these with product-specific budgets after collecting baselines.
 
 | Rule ID | Severity | What it detects |
 | --- | --- | --- |
-| `privacy.pii` | critical / warning | emails, Luhn-valid cards, SSN-shaped values |
+| `privacy.pii` | critical / warning | emails, issuer-prefixed Luhn-valid cards, SSN-shaped values |
 | `privacy.third-party-cookies` | info | cookies sent to a different registrable domain |
 | `privacy.third-party-share` | info / warning | >30% / >50% third-party requests |
 

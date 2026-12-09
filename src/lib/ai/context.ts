@@ -40,7 +40,8 @@ function focusedRequests(
   document: HarDocument,
   numbers: number[],
   raw: boolean,
-): AiCase['requests'] {  const requested = new Set(numbers)
+): AiCase['requests'] {
+  const requested = new Set(numbers)
   return document.entries
     .filter((entry) => requested.has(entry.index + 1))
     .slice(0, MAX_FOCUS_REQUESTS)
@@ -70,13 +71,18 @@ function focusedRequests(
     })
 }
 
+function cleanCounts(
+  items: Array<{ label: string; count: number; bytes: number }>,
+): Array<{ label: string; count: number; bytes: number }> {
+  return items.slice(0, 12).map((item) => ({ ...item, label: clean(item.label) }))
+}
+
 function buildReport(analysis: Analysis): AiCase['report'] {
   const security = analysis.security
   const severityOrder = { critical: 0, warning: 1, info: 2 } as const
   const findings = [...analysis.findings]
-    .filter((finding) => finding.category === 'security' || finding.category === 'privacy')
     .sort((left, right) => severityOrder[left.severity] - severityOrder[right.severity])
-    .slice(0, 30)
+    .slice(0, 50)
     .map((finding) => ({
       id: finding.id,
       ruleId: finding.ruleId,
@@ -89,6 +95,22 @@ function buildReport(analysis: Analysis): AiCase['report'] {
       count: finding.evidence.count,
       entryIds: finding.evidence.entryIds.slice(0, 40),
     }))
+  const byCategory: Record<string, number> = {}
+  for (const finding of analysis.findings) {
+    byCategory[finding.category] = (byCategory[finding.category] ?? 0) + 1
+  }
+  const summary = Object.fromEntries(
+    Object.entries(analysis.summary).filter(
+      ([key]) => key !== 'slowest' && key !== 'largest',
+    ),
+  ) as AiCase['report']['summary']
+  const counts = analysis.findings.reduce(
+    (totals, finding) => {
+      totals[finding.severity] += 1
+      return totals
+    },
+    { critical: 0, warning: 0, info: 0 },
+  )
 
   return {
     generatedAt: analysis.generatedAt,
@@ -102,6 +124,10 @@ function buildReport(analysis: Analysis): AiCase['report'] {
     },
     counts: {
       findings: analysis.findings.filter((finding) => finding.severity !== 'info').length,
+      critical: counts.critical,
+      warning: counts.warning,
+      info: counts.info,
+      byCategory,
       securityFindings: analysis.findings.filter(
         (finding) => finding.category === 'security' && finding.severity !== 'info',
       ).length,
@@ -111,6 +137,43 @@ function buildReport(analysis: Analysis): AiCase['report'] {
       secretRiskDetections:
         security.secrets.severityCounts.critical + security.secrets.severityCounts.warning,
     },
+    summary,
+    timing: analysis.timing,
+    distributions: {
+      statuses: cleanCounts(analysis.distributions.statuses),
+      statusClasses: cleanCounts(analysis.distributions.statusClasses),
+      methods: cleanCounts(analysis.distributions.methods),
+      resourceTypes: cleanCounts(analysis.distributions.resourceTypes),
+      mimeTypes: cleanCounts(analysis.distributions.mimeTypes),
+      protocols: cleanCounts(analysis.distributions.protocols),
+      schemes: cleanCounts(analysis.distributions.schemes),
+      initiators: cleanCounts(analysis.distributions.initiators),
+      priorities: cleanCounts(analysis.distributions.priorities),
+    },
+    domains: [...analysis.domains]
+      .sort((left, right) => right.requests - left.requests)
+      .slice(0, 20)
+      .map((domain) => ({
+        ...domain,
+        host: clean(domain.host),
+        domain: clean(domain.domain),
+      })),
+    pages: analysis.pages.slice(0, 15).map((page) => ({
+      ...page,
+      title: clean(page.title),
+    })),
+    cache: { ...analysis.cache },
+    compression: {
+      ...analysis.compression,
+      byEncoding: cleanCounts(analysis.compression.byEncoding),
+    },
+    findings,
+    passedChecks: analysis.passedChecks.slice(0, 40).map((check) => ({
+      id: check.id,
+      category: check.category,
+      title: clean(check.title),
+    })),
+    warnings: analysis.warnings.slice(0, 20).map((warning) => clean(warning)),
     security: {
       score: analysis.scores.security,
       documents: security.documents,
@@ -154,7 +217,6 @@ function buildReport(analysis: Analysis): AiCase['report'] {
       basicAuth: security.basicAuth,
       cacheableWithSetCookie: security.cacheableWithSetCookie,
     },
-    findings,
   }
 }
 

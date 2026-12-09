@@ -29,7 +29,7 @@ export function loadConfig(env = process.env) {
     sessionTtlMs: number(env.AI_SESSION_TTL_MINUTES, 480, 5, 24 * 60) * 60_000,
     allowRaw: boolean(env.AI_ALLOW_RAW, false),
     maxInputBytes: number(env.AI_MAX_INPUT_BYTES, 200_000, 1_000, 1_000_000),
-    timeoutMs: number(env.AI_TIMEOUT_MS, 30_000, 1_000, 120_000),
+    timeoutMs: number(env.AI_TIMEOUT_MS, 120_000, 1_000, 300_000),
     modelsCacheMs: number(env.AI_MODELS_CACHE_SECONDS, 60, 5, 3_600) * 1_000,
     loginMaxAttempts: number(env.AI_LOGIN_MAX_ATTEMPTS, 8, 1, 100),
     loginWindowMs: number(env.AI_LOGIN_WINDOW_MINUTES, 15, 1, 1_440) * 60_000,

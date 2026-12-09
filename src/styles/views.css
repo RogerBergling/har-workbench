@@ -2405,6 +2405,67 @@
   border-top: 1px solid var(--border);
 }
 
+.ai-progress {
+  margin-top: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  background: var(--panel-strong);
+}
+
+.ai-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--text-dim);
+  font-size: 0.7rem;
+}
+
+.ai-progress-track {
+  position: relative;
+  height: 6px;
+  margin-top: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.ai-progress-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: ai-progress 1.4s ease-in-out infinite;
+}
+
+.ai-progress small {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--text-faint);
+  font-size: 0.64rem;
+  line-height: 1.4;
+}
+
+.ai-export {
+  margin-left: auto;
+}
+
+@keyframes ai-progress {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(85%); }
+  100% { transform: translateX(260%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-progress-bar {
+    animation-duration: 2.8s;
+  }
+}
+
 .ai-answer-head {
   display: flex;
   align-items: center;

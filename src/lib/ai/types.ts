@@ -1,3 +1,15 @@
+import type {
+  CacheSummary,
+  CompressionSummary,
+  Distributions,
+  DomainStat,
+  PageStat,
+  PassedCheck,
+  Scores,
+  Summary,
+  TimingStats,
+} from '../analysis/types'
+
 export interface AiStatus {
   enabled: boolean
   configured: boolean
@@ -79,100 +91,110 @@ export interface AiCase {
     messages: string[]
     raw?: string
   }>
-  report: {
-    generatedAt: string
-    scores: {
-      overall: number
-      performance: number
-      security: number
-      reliability: number
-      caching: number
-      privacy: number
-    }
-    counts: {
-      findings: number
-      securityFindings: number
-      privacyFindings: number
-      secretRiskDetections: number
-    }
-    security: {
-      score: number
-      documents: number
-      secrets: {
-        total: number
-        critical: number
-        warning: number
-        info: number
-        kinds: Array<{
-          kind: string
-          label: string
-          severity: string
-          category: string
-          count: number
-        }>
-        pii: { emails: number; cards: number; ssns: number }
-      }
-      transport: {
-        httpsRequests: number
-        httpRequests: number
-        httpsDocuments: number
-        httpDocuments: number
-        mixedContentEntries: number
-        activeMixedContentEntries: number
-        sensitiveOverHttp: number
-      }
-      headerCoverage: Array<{
-        label: string
-        present: number
-        weak: number
-        total: number
-      }>
-      csp: {
-        missing: number
-        present: number
-        reportOnly: number
-        weak: number
-        unsafeInline: number
-        unsafeEval: number
-        wildcard: number
-        missingObjectSrc: number
-        missingBaseUri: number
-        missingFrameAncestors: number
-      }
-      hsts: {
-        missing: number
-        present: number
-        weak: number
-        minMaxAge: number | null
-        includeSubDomains: number
-        preload: number
-      }
-      cookieHygiene: Array<{
-        name: string
-        domain: string
-        count: number
-        missingSecure: number
-        missingHttpOnly: number
-        missingSameSite: number
-        sensitive: boolean
-      }>
-      corsWildcard: number
-      corsCredentialsWildcard: number
-      basicAuth: number
-      cacheableWithSetCookie: number
-    }
-    findings: Array<{
-      id: string
-      ruleId: string
-      category: string
-      severity: string
-      title: string
-      summary: string
-      impact: string
-      recommendation: string
-      count: number
-      entryIds: number[]
-    }>
-  }
+  report: AiReport
   mode: 'summary' | 'raw'
+}
+
+export interface AiReportFinding {
+  id: string
+  ruleId: string
+  category: string
+  severity: string
+  title: string
+  summary: string
+  impact: string
+  recommendation: string
+  count: number
+  entryIds: number[]
+}
+
+export interface AiReport {
+  generatedAt: string
+  scores: Scores
+  counts: {
+    findings: number
+    critical: number
+    warning: number
+    info: number
+    byCategory: Record<string, number>
+    securityFindings: number
+    privacyFindings: number
+    secretRiskDetections: number
+  }
+  summary: Omit<Summary, 'slowest' | 'largest'>
+  timing: TimingStats
+  distributions: Distributions
+  domains: DomainStat[]
+  pages: PageStat[]
+  cache: CacheSummary
+  compression: CompressionSummary
+  findings: AiReportFinding[]
+  passedChecks: Array<Pick<PassedCheck, 'id' | 'category' | 'title'>>
+  warnings: string[]
+  security: {
+    score: number
+    documents: number
+    secrets: {
+      total: number
+      critical: number
+      warning: number
+      info: number
+      kinds: Array<{
+        kind: string
+        label: string
+        severity: string
+        category: string
+        count: number
+      }>
+      pii: { emails: number; cards: number; ssns: number }
+    }
+    transport: {
+      httpsRequests: number
+      httpRequests: number
+      httpsDocuments: number
+      httpDocuments: number
+      mixedContentEntries: number
+      activeMixedContentEntries: number
+      sensitiveOverHttp: number
+    }
+    headerCoverage: Array<{
+      label: string
+      present: number
+      weak: number
+      total: number
+    }>
+    csp: {
+      missing: number
+      present: number
+      reportOnly: number
+      weak: number
+      unsafeInline: number
+      unsafeEval: number
+      wildcard: number
+      missingObjectSrc: number
+      missingBaseUri: number
+      missingFrameAncestors: number
+    }
+    hsts: {
+      missing: number
+      present: number
+      weak: number
+      minMaxAge: number | null
+      includeSubDomains: number
+      preload: number
+    }
+    cookieHygiene: Array<{
+      name: string
+      domain: string
+      count: number
+      missingSecure: number
+      missingHttpOnly: number
+      missingSameSite: number
+      sensitive: boolean
+    }>
+    corsWildcard: number
+    corsCredentialsWildcard: number
+    basicAuth: number
+    cacheableWithSetCookie: number
+  }
 }
