@@ -192,6 +192,9 @@ Default summary mode sends:
 - deterministic insight IDs, titles, summaries and next steps;
 - redacted console/OneGate messages and request metadata.
 
+A HAR alone is enough. Console and OneGate logs are optional and only add
+correlation detail.
+
 It excludes by default:
 
 - authorization, cookie and set-cookie values;
@@ -283,3 +286,16 @@ and `base-uri 'none'`. Do not use `connect-src *`, a provider origin or
 7. Test login, CSRF rejection, model discovery, consent rejection, raw-log
    policy and provider failure before enabling for users.
 8. Delete `.env`/rotate the OpenCode key if the host is compromised.
+
+## Troubleshooting
+
+- **`OpenCode request failed: ... MissingSessionID`** — OpenCode Go requires the
+  `x-opencode-session` header. Use 1.2.4 or newer; older versions fail with
+  HTTP 400 before inference starts.
+- **Another HTTP 400 with a provider message** — 1.2.4 shows the provider’s
+  nested error type and message and writes it to the AI container log. Check
+  model access, privacy/region settings and usage limits.
+- **`/api/ai/status` returns 502** — the AI container is not running or is not
+  reachable from nginx on the same Docker network.
+- **Login works but the answer is empty** — check the model selected in the UI
+  and the AI container log for the provider response.

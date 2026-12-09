@@ -222,7 +222,11 @@ export function createApp(config, problems = []) {
             error instanceof Error ? error.message : 'The evidence payload is invalid.',
           )
         }
-        const result = await inferWithOpenCode(config, { modelId, prompt })
+        const result = await inferWithOpenCode(config, {
+          modelId,
+          prompt,
+          sessionId: session.id,
+        })
         sendJson(res, 200, result)
         return
       }

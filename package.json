@@ -1,7 +1,7 @@
 {
   "name": "har-workbench",
   "private": true,
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Offline-first HAR file workbench for deep troubleshooting, security review and statistics.",
   "license": "MIT",
   "type": "module",

@@ -1,5 +1,18 @@
 # Upgrading
 
+## To 1.2.4
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. AI requests now include the `x-opencode-session` header required by OpenCode
+   Go. Without 1.2.4, OpenCode returns HTTP 400 `MissingSessionID`.
+3. AI assist works with a HAR alone. Console and OneGate logs are optional.
+4. No configuration change is required.
+
 ## To 1.2.3
 
 1. If you configured the AI account before 1.2.3, open `.env` and put single

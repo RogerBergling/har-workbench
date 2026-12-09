@@ -83,6 +83,7 @@ describe('OpenCode client', () => {
     const result = await inferWithOpenCode(config(), {
       modelId: 'deepseek-v4.1-flash',
       prompt: { system: 'system', user: 'user' },
+      sessionId: 'session-test-1',
     })
     expect(result.answer).toContain('resource=blis')
     expect(result.model).toBe('deepseek-v4.1-flash')
@@ -93,6 +94,60 @@ describe('OpenCode client', () => {
     const body = JSON.parse(inferenceCall[1].body)
     expect(body.messages[0]).toMatchObject({ role: 'system', content: 'system' })
     expect(body.model).toBe('deepseek-v4.1-flash')
+    expect(inferenceCall[1].headers).toMatchObject({
+      'x-opencode-session': 'session-test-1',
+      'User-Agent': expect.stringMatching(/^har-workbench\//),
+    })
+  })
+
+  it('uses a generated session header when none is supplied', async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith('/models')) {
+        return new Response(JSON.stringify(modelPayload()), { status: 200 })
+      }
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'ok' } }] }),
+        { status: 200 },
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await inferWithOpenCode(config(), {
+      modelId: 'deepseek-v4.1-flash',
+      prompt: { system: 'system', user: 'user' },
+    })
+    const inferenceCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).endsWith('/chat/completions'),
+    )
+    expect(inferenceCall[1].headers['x-opencode-session']).toMatch(/[A-Za-z0-9_-]{20,}/)
+  })
+
+  it('surfaces nested OpenCode errors instead of a bare HTTP status', async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith('/models')) {
+        return new Response(JSON.stringify(modelPayload()), { status: 200 })
+      }
+      return new Response(
+        JSON.stringify({
+          type: 'error',
+          error: {
+            type: 'MissingSessionID',
+            message: 'Request is missing x-opencode-session.',
+          },
+        }),
+        { status: 400 },
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      inferWithOpenCode(config(), {
+        modelId: 'deepseek-v4.1-flash',
+        prompt: { system: 'system', user: 'user' },
+        sessionId: 'session-test-1',
+      }),
+    ).rejects.toMatchObject({
+      code: 'opencode_error',
+      message: expect.stringContaining('MissingSessionID'),
+    })
   })
 
   it('rejects unknown models instead of silently using another model', async () => {

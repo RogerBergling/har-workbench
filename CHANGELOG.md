@@ -3,6 +3,21 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.4] - 2026-12-09
+
+### Fixed
+
+- OpenCode Go inference now sends a stable `x-opencode-session` header and a
+  product `User-Agent`. OpenCode Go rejects requests without the session header
+  with HTTP 400 `MissingSessionID`.
+- Provider errors with nested `{ error: { type, message } }` bodies are now shown
+  in the UI and written to the AI container log instead of a bare `HTTP 400`.
+
+### Changed
+
+- AI assist documentation and UI copy now state that HAR-only analysis works;
+  console and OneGate logs are optional.
+
 ## [1.2.3] - 2026-12-09
 
 ### Fixed

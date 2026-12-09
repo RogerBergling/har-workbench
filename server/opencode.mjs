@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 export class AiError extends Error {
   constructor(status, code, message) {
     super(message)
@@ -8,6 +10,7 @@ export class AiError extends Error {
 }
 
 const SUPPORTED_PROTOCOLS = ['chat-completions', 'responses', 'messages', 'generate-content']
+const USER_AGENT = 'har-workbench/1.2.4'
 
 let modelsCache = null
 
@@ -16,6 +19,24 @@ function timeoutSignal(ms) {
   const controller = new AbortController()
   setTimeout(() => controller.abort(), ms).unref?.()
   return controller.signal
+}
+
+function upstreamDetail(data, status) {
+  const record = data && typeof data === 'object' ? data : null
+  const error = record?.error
+  if (typeof error === 'string') return error
+  if (error && typeof error === 'object') {
+    const type = typeof error.type === 'string' ? error.type : ''
+    const message = typeof error.message === 'string' ? error.message : ''
+    if (type && message) return `${type}: ${message}`
+    if (message) return message
+    if (type) return type
+  }
+  for (const key of ['message', 'detail', 'type']) {
+    if (typeof record?.[key] === 'string') return record[key]
+  }
+  if (typeof record?.raw === 'string') return record.raw
+  return `HTTP ${status}`
 }
 
 async function fetchJson(url, options, timeoutMs) {
@@ -34,14 +55,15 @@ async function fetchJson(url, options, timeoutMs) {
     data = { raw: text.slice(0, 500) }
   }
   if (!response.ok) {
-    const detail =
-      data && typeof data === 'object' && typeof data.error === 'string'
-        ? data.error
-        : `HTTP ${response.status}`
+    const detail = upstreamDetail(data, response.status)
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 300)
+    console.error(`OpenCode API ${response.status}: ${detail}`)
     throw new AiError(
-      response.status === 401 || response.status === 403 ? 502 : 502,
+      502,
       'opencode_error',
-      `OpenCode request failed: ${detail.slice(0, 300)}`,
+      `OpenCode request failed: ${detail}`,
     )
   }
   return data
@@ -182,11 +204,19 @@ function extractAnswer(protocol, data) {
   return ''
 }
 
-function requestForModel(model, protocol, baseUrl, prompt, maxTokens) {
+function requestHeaders(sessionId) {
+  return {
+    'Content-Type': 'application/json',
+    'User-Agent': USER_AGENT,
+    'x-opencode-session': sessionId || randomUUID(),
+  }
+}
+
+function requestForModel(model, protocol, baseUrl, prompt, maxTokens, sessionId) {
   if (protocol === 'chat-completions') {
     return {
       url: `${baseUrl.replace(/\/$/, '')}/chat/completions`,
-      headers: { 'Content-Type': 'application/json' },
+      headers: requestHeaders(sessionId),
       body: {
         model: model.id,
         messages: [
@@ -202,7 +232,7 @@ function requestForModel(model, protocol, baseUrl, prompt, maxTokens) {
   if (protocol === 'responses') {
     return {
       url: `${baseUrl.replace(/\/$/, '')}/responses`,
-      headers: { 'Content-Type': 'application/json' },
+      headers: requestHeaders(sessionId),
       body: {
         model: model.id,
         input: [
@@ -217,7 +247,7 @@ function requestForModel(model, protocol, baseUrl, prompt, maxTokens) {
     return {
       url: `${baseUrl.replace(/\/$/, '')}/messages`,
       headers: {
-        'Content-Type': 'application/json',
+        ...requestHeaders(sessionId),
         'anthropic-version': '2023-06-01',
       },
       body: {
@@ -230,7 +260,7 @@ function requestForModel(model, protocol, baseUrl, prompt, maxTokens) {
   }
   return {
     url: `${baseUrl.replace(/\/$/, '')}/models/${encodeURIComponent(model.id)}:generateContent`,
-    headers: { 'Content-Type': 'application/json' },
+    headers: requestHeaders(sessionId),
     body: {
       systemInstruction: { parts: [{ text: prompt.system }] },
       contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
@@ -238,7 +268,7 @@ function requestForModel(model, protocol, baseUrl, prompt, maxTokens) {
   }
 }
 
-export async function inferWithOpenCode(config, { modelId, prompt }) {
+export async function inferWithOpenCode(config, { modelId, prompt, sessionId }) {
   const models = await getConsoleModels(config)
   const model = modelId
     ? models.find((candidate) => candidate.id === modelId)
@@ -254,6 +284,7 @@ export async function inferWithOpenCode(config, { modelId, prompt }) {
     selected.baseUrl,
     prompt,
     Math.min(4_000, model.output ?? 4_000),
+    sessionId,
   )
   const data = await fetchJson(
     request.url,

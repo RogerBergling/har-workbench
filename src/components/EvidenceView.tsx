@@ -211,6 +211,7 @@ export function EvidenceView({
           <p>
             Correlate the HAR with browser console output and OneGate debug logs. The HAR shows what
             the browser exchanged; the other sources explain why the browser or gateway made that decision.
+            AI assist works with the HAR alone; console and OneGate logs are optional.
           </p>
         </div>
         <div className="view-title-meta">

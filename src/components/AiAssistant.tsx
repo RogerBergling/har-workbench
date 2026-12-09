@@ -210,7 +210,7 @@ export function AiAssistant({
     <Card className="ai-card">
       <SectionHeading
         title="AI assist"
-        subtitle="Ask about the loaded evidence. Nothing is sent until you explicitly opt in and confirm this question."
+        subtitle="Ask about the loaded HAR and optional evidence. Console and OneGate logs are optional. Nothing is sent until you explicitly opt in and confirm this question."
         icon="sparkles"
         actions={
           <Badge tone={status.allowRaw ? 'warn' : 'good'}>

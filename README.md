@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.3** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.4** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -124,6 +124,7 @@ HAR Workbench is opinionated:
 
 - Server-side **local AI companion** behind OneGate with one local account
   seeded from `.env`; no browser-held password hash or OpenCode key.
+- Works with a HAR alone; browser console and OneGate logs are optional.
 - OpenCode GO model selector with `deepseek-v4.1-flash` as the default; the
   model list is fetched server-side from the Console API.
 - Two independent opt-ins: session-level AI enablement and per-question
