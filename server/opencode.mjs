@@ -10,7 +10,7 @@ export class AiError extends Error {
 }
 
 const SUPPORTED_PROTOCOLS = ['chat-completions', 'responses', 'messages', 'generate-content']
-const USER_AGENT = 'har-workbench/1.2.4'
+const USER_AGENT = 'har-workbench/1.2.5'
 
 let modelsCache = null
 

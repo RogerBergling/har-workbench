@@ -1,5 +1,20 @@
 # Upgrading
 
+## To 1.2.5
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. Open **Evidence** after loading a HAR. The **AI assist** card is now present
+   without importing a console or OneGate log.
+3. Successful AI requests now print one metadata line in the AI container log:
+   model, summary/raw mode and duration. Question and evidence content are not
+   logged.
+4. No configuration change is required.
+
 ## To 1.2.4
 
 1. Pull/recreate both images:

@@ -3,6 +3,22 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.5] - 2026-12-09
+
+### Fixed
+
+- AI assist is now rendered without importing console or OneGate evidence. The
+  panel was previously inside the “evidence exists” branch, so a HAR-only
+  investigation could not reach it.
+- The Evidence empty state now says that AI works with the HAR alone and that
+  console/OneGate logs are optional.
+
+### Added
+
+- The AI companion writes one non-sensitive completion line per request with
+  model, summary/raw mode and duration. Prompt and evidence content are never
+  logged.
+
 ## [1.2.4] - 2026-12-09
 
 ### Fixed

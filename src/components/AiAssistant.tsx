@@ -34,7 +34,7 @@ export function AiAssistant({
   insights,
 }: {
   document: HarDocument
-  evidence: EvidenceBundle
+  evidence: EvidenceBundle | null
   insights: EvidenceInsight[]
 }): React.ReactElement | null {
   const [status, setStatus] = useState<AiStatus | null>(null)
@@ -95,7 +95,7 @@ export function AiAssistant({
     () => buildAiCase(document, evidence, insights, rawConsent, focusRequests),
     [document, evidence, insights, rawConsent, focusRequests],
   )
-  const evidenceCount = evidence.console.length + evidence.onegate.length
+  const evidenceCount = (evidence?.console.length ?? 0) + (evidence?.onegate.length ?? 0)
   const canSend =
     sessionEnabled &&
     Boolean(status?.authenticated) &&

@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.4** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.5** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -279,7 +279,8 @@ it `true`.
 
 Route same-origin `/api/*` through OneGate to the app/nginx; the AI companion is
 internal-only and has no published port. The app shows an **AI assist** card in
-Evidence. The local AI login appears only when AI is enabled and is a second gate
+Evidence as soon as a HAR is loaded; console and OneGate logs are optional. The
+local AI login appears only when AI is enabled and is a second gate
 for `/api/ai/*`; OneGate remains the application-wide 2FA boundary.
 
 No AI request runs on import or page load. The UI requires session opt-in and a

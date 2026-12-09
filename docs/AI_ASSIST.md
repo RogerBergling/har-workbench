@@ -193,7 +193,8 @@ Default summary mode sends:
 - redacted console/OneGate messages and request metadata.
 
 A HAR alone is enough. Console and OneGate logs are optional and only add
-correlation detail.
+correlation detail. The **AI assist** card is in the Evidence view and is
+available before any console or OneGate log is imported.
 
 It excludes by default:
 

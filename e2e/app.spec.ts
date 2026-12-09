@@ -187,6 +187,7 @@ test.describe('HAR Workbench', () => {
     await page.goto('/')
     await page.getByRole('button', { name: /Explore the demo capture/i }).click()
     await page.getByRole('button', { name: 'Evidence', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'AI assist', exact: true })).toBeVisible()
     await page.locator('input[aria-label="Import browser console log"]').setInputFiles('e2e/fixtures/console-password.log')
     await page.locator('input[aria-label="Import OneGate debug log"]').setInputFiles('src/test/evidence/onegate.log')
     await page.getByRole('checkbox', { name: /Enable AI assistance for this session/ }).check()

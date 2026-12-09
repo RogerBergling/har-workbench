@@ -371,8 +371,8 @@ export function EvidenceView({
       {!evidence ? (
         <Card>
           <EmptyPanel
-            title="Add evidence beside the HAR"
-            description="Start with a browser console log. Add the OneGate debug log to see which vhost or upstream the gateway selected, and whether a redirect or cookie changed the flow."
+            title="Add optional evidence beside the HAR"
+            description="AI assist works with the HAR alone. Add a browser console log or OneGate debug log when you want request correlation and gateway or authentication explanations."
             icon="file"
           >
             <button type="button" className="button button-primary" onClick={() => consoleInputRef.current?.click()} disabled={workspaceStatus === 'locked'}>
@@ -432,11 +432,14 @@ export function EvidenceView({
               </div>
             )}
           </Card>
+        </>
+      )}
 
-          <AiAssistant document={document} evidence={evidence} insights={insights} />
+      <AiAssistant document={document} evidence={evidence} insights={insights} />
 
-          <Card>
-            <SectionHeading title="Combined timeline" subtitle="Console messages and gateway request blocks ordered by timestamp. Missing timestamps are kept in file order." icon="list" />
+      {evidence ? (
+        <Card>
+          <SectionHeading title="Combined timeline" subtitle="Console messages and gateway request blocks ordered by timestamp. Missing timestamps are kept in file order." icon="list" />
             <div className="evidence-filters">
               <label className="search-field">
                 <Icon name="search" size={16} />
@@ -499,8 +502,7 @@ export function EvidenceView({
             )}
             {filtered.length > 500 ? <p className="muted small">Showing the first 500 matching events. Narrow the search to inspect more.</p> : null}
           </Card>
-        </>
-      )}
+        ) : null}
     </div>
   )
 }

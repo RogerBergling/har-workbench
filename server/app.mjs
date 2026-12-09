@@ -222,11 +222,15 @@ export function createApp(config, problems = []) {
             error instanceof Error ? error.message : 'The evidence payload is invalid.',
           )
         }
+        const startedAt = Date.now()
         const result = await inferWithOpenCode(config, {
           modelId,
           prompt,
           sessionId: session.id,
         })
+        console.log(
+          `AI explain ok: model=${result.model} mode=${includeRaw ? 'raw' : 'summary'} durationMs=${Date.now() - startedAt}`,
+        )
         sendJson(res, 200, result)
         return
       }
