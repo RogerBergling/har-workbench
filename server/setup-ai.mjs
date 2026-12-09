@@ -78,7 +78,7 @@ async function main() {
 
   text = setEnv(text, 'AI_ENABLED', 'true')
   text = setEnv(text, 'AI_LOCAL_USER', username)
-  text = setEnv(text, 'AI_LOCAL_PASSWORD_HASH', hash)
+  text = setEnv(text, 'AI_LOCAL_PASSWORD_HASH', `'${hash}'`)
   text = setEnv(text, 'AI_SESSION_SECRET', secret)
   if (key) text = setEnv(text, 'OPENCODE_API_KEY', key)
   text = setEnv(text, 'OPENCODE_DEFAULT_MODEL', 'deepseek-v4.1-flash')

@@ -1,5 +1,21 @@
 # Upgrading
 
+## To 1.2.3
+
+1. If you configured the AI account before 1.2.3, open `.env` and put single
+   quotes around the password hash:
+   ```dotenv
+   AI_LOCAL_PASSWORD_HASH='scrypt$...'
+   ```
+   Without the quotes, Compose can interpret parts of the hash as variables and
+   local AI login fails. The hash itself does not change.
+2. Recreate the AI container:
+   ```bash
+   docker compose up -d --force-recreate har-workbench-ai
+   ```
+   For a local source build, add `--build`.
+3. No other configuration change is required.
+
 ## To 1.2.2
 
 1. Pull/recreate the static and AI images:

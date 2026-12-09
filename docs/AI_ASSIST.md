@@ -88,7 +88,24 @@ printf '%s' "$AI_PASSWORD" | node server/hash-password.mjs
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-Put the outputs in `.env`. Never commit `.env`; it is ignored by Git and Docker.
+If the host only runs Docker, generate both values from the published AI image:
+
+```bash
+printf '%s' 'Choose-A-Long-AI-Password' | docker run --rm -i \
+  --entrypoint node ghcr.io/rogerbergling/har-workbench-ai:latest hash-password.mjs
+
+docker run --rm --entrypoint node ghcr.io/rogerbergling/har-workbench-ai:latest \
+  -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Put the outputs in `.env`. The hash must be single-quoted because it contains
+`$`, which Compose would otherwise treat as variable interpolation:
+
+```dotenv
+AI_LOCAL_PASSWORD_HASH='scrypt$16384$8$1$...'
+```
+
+Never commit `.env`; it is ignored by Git and Docker.
 
 For local HTTP only, set `AI_COOKIE_SECURE=false`. In production, keep it `true`
 and serve through OneGate/TLS.

@@ -5,7 +5,7 @@ FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95
 LABEL org.opencontainers.image.title="HAR Workbench AI companion" \
       org.opencontainers.image.description="Server-side OpenCode companion for HAR Workbench local AI accounts" \
       org.opencontainers.image.source="https://github.com/RogerBergling/har-workbench" \
-      org.opencontainers.image.version="1.2.2" \
+      org.opencontainers.image.version="1.2.3" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.vendor="Roger Bergling"
 
@@ -19,7 +19,7 @@ ENV NODE_ENV=production \
 USER root
 RUN apk upgrade --no-cache
 
-COPY app.mjs auth.mjs config.mjs opencode.mjs prompt.mjs ./
+COPY app.mjs auth.mjs config.mjs opencode.mjs prompt.mjs hash-password.mjs ./
 
 USER node
 

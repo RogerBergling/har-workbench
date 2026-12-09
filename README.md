@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.2** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.3** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -238,6 +238,30 @@ docker run --rm -it --user "$(id -u):$(id -g)" \
   -v "$PWD:/app" -w /app node:24-alpine \
   node server/setup-ai.mjs
 ```
+
+If the server only has Docker and no source checkout, generate the two values
+from the published AI image instead:
+
+```bash
+# Password hash (replace the example password):
+printf '%s' 'Choose-A-Long-AI-Password' | docker run --rm -i \
+  --entrypoint node ghcr.io/rogerbergling/har-workbench-ai:latest hash-password.mjs
+
+# Session secret:
+docker run --rm --entrypoint node ghcr.io/rogerbergling/har-workbench-ai:latest \
+  -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Paste the hash into `.env` **inside single quotes**, because it contains `$`:
+
+```dotenv
+AI_LOCAL_USER=admin
+AI_LOCAL_PASSWORD_HASH='scrypt$16384$8$1$...'
+AI_SESSION_SECRET=...
+```
+
+Log in with the password you chose, not the hash. The quotes are required so
+Compose does not treat `$...` parts of the hash as variables.
 
 Then start:
 

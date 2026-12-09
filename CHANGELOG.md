@@ -3,6 +3,21 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.3] - 2026-12-09
+
+### Fixed
+
+- `npm run ai:setup` now writes the scrypt hash single-quoted in `.env`.
+  Docker Compose applies interpolation to unquoted values, so the `$` separators
+  in the hash were interpreted as variables and local AI login failed.
+- The AI image now includes `hash-password.mjs`, so the hash can be generated
+  with Docker alone, without Node/npm or a source checkout on the host.
+
+### Changed
+
+- Setup documentation shows Docker-only hash and session-secret commands and
+  explains why `AI_LOCAL_PASSWORD_HASH` must be single-quoted in `.env`.
+
 ## [1.2.2] - 2026-12-09
 
 ### Added

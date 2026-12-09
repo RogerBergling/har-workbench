@@ -95,9 +95,35 @@ printf '%s' "$AI_PASSWORD" | node server/hash-password.mjs
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-Put the printed hash in `AI_LOCAL_PASSWORD_HASH`, the generated value in
-`AI_SESSION_SECRET`, set `AI_LOCAL_USER`, add the OpenCode service-account key,
-then:
+If the Docker host has no Node/npm and no source checkout, use the published AI
+image for both commands:
+
+```bash
+# Generate the password hash. Replace the example password with your own.
+printf '%s' 'Choose-A-Long-AI-Password' | docker run --rm -i \
+  --entrypoint node ghcr.io/rogerbergling/har-workbench-ai:latest hash-password.mjs
+
+# Generate the session secret.
+docker run --rm --entrypoint node ghcr.io/rogerbergling/har-workbench-ai:latest \
+  -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Put the printed hash in `AI_LOCAL_PASSWORD_HASH` and the generated value in
+`AI_SESSION_SECRET`. **The hash must be single-quoted in `.env`** because it
+contains `$`:
+
+```dotenv
+AI_LOCAL_USER=admin
+AI_LOCAL_PASSWORD_HASH='scrypt$16384$8$1$...'
+AI_SESSION_SECRET=...
+```
+
+Without the quotes, Compose interprets parts of the hash as variables and the
+local AI login fails. Do not paste the password itself; login uses the password
+you chose, while the container only receives the hash.
+
+Then set `AI_LOCAL_USER`, add the OpenCode service-account key, and complete the
+configuration:
 
 ```dotenv
 AI_ENABLED=true
