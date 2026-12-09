@@ -166,21 +166,28 @@ test.describe('HAR Workbench', () => {
         allowRaw: true,
       }),
     }))
-    await page.route('**/api/ai/explain', (route) => route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        answer: 'The OneGate autostart explicitly requested blis.',
-        model: 'deepseek-v4.1-flash',
-        provider: 'OpenCode',
-        usage: {},
-      }),
-    }))
+    interface CapturedAiPayload {
+      case?: { console?: Array<{ message?: string; raw?: string }> }
+    }
+    const captured: { payload: CapturedAiPayload | null } = { payload: null }
+    await page.route('**/api/ai/explain', (route) => {
+      captured.payload = route.request().postDataJSON() as CapturedAiPayload
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          answer: 'The OneGate autostart explicitly requested blis.',
+          model: 'deepseek-v4.1-flash',
+          provider: 'OpenCode',
+          usage: {},
+        }),
+      })
+    })
 
     await page.goto('/')
     await page.getByRole('button', { name: /Explore the demo capture/i }).click()
     await page.getByRole('button', { name: 'Evidence', exact: true }).click()
-    await page.locator('input[aria-label="Import browser console log"]').setInputFiles('src/test/evidence/console.log')
+    await page.locator('input[aria-label="Import browser console log"]').setInputFiles('e2e/fixtures/console-password.log')
     await page.locator('input[aria-label="Import OneGate debug log"]').setInputFiles('src/test/evidence/onegate.log')
     await page.getByRole('checkbox', { name: /Enable AI assistance for this session/ }).check()
     await page.getByLabel('Local AI username').fill('analyst')
@@ -190,8 +197,22 @@ test.describe('HAR Workbench', () => {
     await page.getByLabel('Question', { exact: true }).fill('Why did BLIS start?')
     await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
     await page.getByRole('checkbox', { name: /Send this evidence to OpenCode/ }).check()
+    await page.getByRole('checkbox', { name: /Include raw console and OneGate logs/ }).check()
     await page.getByRole('button', { name: 'Ask AI', exact: true }).click()
+    await expect(page.getByText(/2 password values found/)).toBeVisible()
+    expect(captured.payload).toBeNull()
+    await page.getByRole('button', { name: 'Replace passwords and send', exact: true }).click()
     await expect(page.getByText('The OneGate autostart explicitly requested blis.')).toBeVisible()
+    await expect(page.getByText(/2 password values replaced/)).toBeVisible()
+
+    const sentPayload = captured.payload
+    const sentText = JSON.stringify(sentPayload)
+    expect(sentText).not.toContain('hunter2')
+    expect(sentText).toContain('password=password')
+    expect(sentText).toContain('token=keep-token')
+    expect(sentText).toContain('session=SID=keep-session')
+    expect(sentPayload?.case?.console?.[0]?.message).toContain('password=password')
+    expect(sentPayload?.case?.console?.[0]?.raw).toContain('password=password')
     await a11y(page, 'ai assist')
   })
 

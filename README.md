@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.1** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.2** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -131,6 +131,10 @@ HAR Workbench is opinionated:
 - Separate **include raw logs** checkbox, reset for every question. Raw logs can
   contain cookies, tokens and personal data; the server enforces an allow-raw
   policy as well.
+- **Password review before send**: detects `password`, `passwd`, `pwd`,
+  `lösenord` and `losenord`, shows the count and locations, and replaces every
+  detected value with the literal word `password` only in the outgoing AI
+  payload. Tokens and session cookies are left unchanged.
 - Exact payload preview before sending; no automatic call on import or tab load.
 - Same-origin `/api/ai/*` only; the browser never receives the OpenCode key.
 - Disabled by default; AI login exists only for the AI function.
@@ -256,6 +260,8 @@ for `/api/ai/*`; OneGate remains the application-wide 2FA boundary.
 No AI request runs on import or page load. The UI requires session opt-in and a
 per-question **Send this evidence** checkbox. Raw console/OneGate logs require a
 separate checkbox for every question; the server also enforces `AI_ALLOW_RAW`.
+Before sending, the UI reviews password fields and offers to replace every value
+with the literal word `password`; tokens and session cookies are not changed.
 
 See [docs/AI_ASSIST.md](docs/AI_ASSIST.md) for the OpenCode endpoints, threat
 model, model selection, consent flow and deployment checklist.

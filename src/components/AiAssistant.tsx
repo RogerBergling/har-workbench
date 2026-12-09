@@ -10,7 +10,8 @@ import {
   loginAi,
   logoutAi,
 } from '../lib/ai/client'
-import type { AiAnswer, AiModel, AiStatus } from '../lib/ai/types'
+import type { AiAnswer, AiCase, AiModel, AiStatus } from '../lib/ai/types'
+import { findPasswords, replacePasswords, type PasswordFinding } from '../lib/ai/passwords'
 import { formatNumber } from '../lib/format'
 import { Badge, Card, SectionHeading } from './ui'
 import { Icon } from './Icons'
@@ -18,6 +19,13 @@ import { Icon } from './Icons'
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   return 'AI request failed.'
+}
+
+interface PendingAiRequest {
+  caseData: AiCase
+  question: string
+  model: string
+  rawEvidence: boolean
 }
 
 export function AiAssistant({
@@ -42,6 +50,9 @@ export function AiAssistant({
   const [answer, setAnswer] = useState<AiAnswer | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [passwordPrompt, setPasswordPrompt] = useState<PasswordFinding[] | null>(null)
+  const [pendingRequest, setPendingRequest] = useState<PendingAiRequest | null>(null)
+  const [passwordNote, setPasswordNote] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -91,7 +102,8 @@ export function AiAssistant({
     Boolean(question.trim()) &&
     Boolean(model) &&
     sendConsent &&
-    !busy
+    !busy &&
+    !passwordPrompt
 
   if (statusFailed) return null
   if (!status) return null
@@ -138,26 +150,60 @@ export function AiAssistant({
         setAnswer(null)
         setSendConsent(false)
         setRawConsent(false)
+        setPasswordPrompt(null)
+        setPendingRequest(null)
+        setPasswordNote(null)
       })
       .catch((reason: unknown) => setError(errorMessage(reason)))
       .finally(() => setBusy(false))
   }
 
-  const send = (): void => {
-    if (!status.csrf || !canSend) return
+  const sendRequest = (request: PendingAiRequest): void => {
+    if (!status.csrf) return
     setBusy(true)
     setError(null)
     setAnswer(null)
     void askAi({
       csrf: status.csrf,
-      question,
-      model,
-      rawEvidence: rawConsent,
-      caseData,
+      question: request.question,
+      model: request.model,
+      rawEvidence: request.rawEvidence,
+      caseData: request.caseData,
     })
       .then((result) => setAnswer(result))
       .catch((reason: unknown) => setError(errorMessage(reason)))
       .finally(() => setBusy(false))
+  }
+
+  const send = (): void => {
+    if (!canSend) return
+    const findings = findPasswords(caseData)
+    if (findings.length > 0) {
+      setPasswordPrompt(findings)
+      setPendingRequest({ caseData, question, model, rawEvidence: rawConsent })
+      setPasswordNote(null)
+      return
+    }
+    setPasswordNote(null)
+    sendRequest({ caseData, question, model, rawEvidence: rawConsent })
+  }
+
+  const replaceAndSend = (): void => {
+    if (!pendingRequest) return
+    const replaced = replacePasswords(pendingRequest.caseData)
+    setPasswordNote(
+      `${replaced.count} password value${replaced.count === 1 ? '' : 's'} replaced with the literal word "password" in the AI payload.`,
+    )
+    setPasswordPrompt(null)
+    const next = { ...pendingRequest, caseData: replaced.value }
+    setPendingRequest(null)
+    sendRequest(next)
+  }
+
+  const cancelPasswordReview = (): void => {
+    setPasswordPrompt(null)
+    setPendingRequest(null)
+    setPasswordNote(null)
   }
 
   return (
@@ -247,7 +293,11 @@ export function AiAssistant({
           <div className="ai-form">
             <label>
               <span>Model</span>
-              <select value={model} onChange={(event) => setModel(event.target.value)}>
+              <select value={model} onChange={(event) => {
+                setModel(event.target.value)
+                setPasswordPrompt(null)
+                setPendingRequest(null)
+              }}>
                 {models.length === 0 ? <option value="">Loading models…</option> : null}
                 {models.map((candidate) => (
                   <option value={candidate.id} key={candidate.id}>
@@ -261,7 +311,11 @@ export function AiAssistant({
               <textarea
                 rows={4}
                 value={question}
-                onChange={(event) => setQuestion(event.target.value)}
+                onChange={(event) => {
+                  setQuestion(event.target.value)
+                  setPasswordPrompt(null)
+                  setPendingRequest(null)
+                }}
                 placeholder="Example: Why does request 236 take me to this site instead of the target app?"
               />
             </label>
@@ -284,7 +338,11 @@ export function AiAssistant({
             <input
               type="checkbox"
               checked={sendConsent}
-              onChange={(event) => setSendConsent(event.target.checked)}
+              onChange={(event) => {
+                setSendConsent(event.target.checked)
+                setPasswordPrompt(null)
+                setPendingRequest(null)
+              }}
             />
             <span>
               <strong>Send this evidence to OpenCode</strong>
@@ -300,7 +358,11 @@ export function AiAssistant({
               type="checkbox"
               checked={rawConsent}
               disabled={!status.allowRaw}
-              onChange={(event) => setRawConsent(event.target.checked)}
+              onChange={(event) => {
+                setRawConsent(event.target.checked)
+                setPasswordPrompt(null)
+                setPendingRequest(null)
+              }}
             />
             <span>
               <strong>Include raw console and OneGate logs for this question</strong>
@@ -315,6 +377,33 @@ export function AiAssistant({
             <summary>Preview exactly what will be sent</summary>
             <pre>{JSON.stringify(caseData, null, 2)}</pre>
           </details>
+
+          {passwordPrompt ? (
+            <div className="ai-password-warning" role="alert">
+              <strong>
+                {passwordPrompt.length} password value{passwordPrompt.length === 1 ? '' : 's'} found
+              </strong>
+              <p>
+                Replace every password with the literal word <code>password</code> before sending?
+                Tokens and session cookies are not changed by this check.
+              </p>
+              <ul>
+                {[...new Set(passwordPrompt.map((finding) => `${finding.path} (${finding.field})`))]
+                  .slice(0, 6)
+                  .map((location) => <li key={location}><code>{location}</code></li>)}
+              </ul>
+              <div className="inline-actions">
+                <button type="button" className="button button-primary button-sm" onClick={replaceAndSend} disabled={busy}>
+                  <Icon name="lock" size={14} /> Replace passwords and send
+                </button>
+                <button type="button" className="button button-quiet button-sm" onClick={cancelPasswordReview} disabled={busy}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {passwordNote ? <p className="notice notice-info compact-notice">{passwordNote}</p> : null}
 
           {error ? <p className="notice notice-warn compact-notice">{error}</p> : null}
 

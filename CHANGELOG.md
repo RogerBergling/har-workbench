@@ -3,6 +3,22 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-09
+
+### Added
+
+- Password review before AI submission. The exact outgoing payload is scanned
+  for `password`, `passwd`, `pwd`, `lösenord` and `losenord`; the UI shows the
+  count and locations and requires an explicit **Replace passwords and send**
+  action. Every detected value becomes the literal word `password`.
+- Tokens and session cookies are deliberately left unchanged by the password
+  review, and the local workspace/evidence is never modified.
+
+### Changed
+
+- README and AI assist documentation describe the password review and the
+  payload-only replacement guarantee.
+
 ## [1.2.1] - 2026-12-09
 
 ### Added

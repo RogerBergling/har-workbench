@@ -1,5 +1,19 @@
 # Upgrading
 
+## To 1.2.2
+
+1. Pull/recreate the static and AI images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. Before every AI question, review the password warning. It lists the detected
+   password fields and replaces every value with the literal word `password`
+   only when you choose **Replace passwords and send**. Tokens, session cookies
+   and your local workspace are unchanged.
+3. No configuration change is required.
+
 ## To 1.2.1
 
 1. Pull/recreate the static and AI images:

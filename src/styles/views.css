@@ -2333,6 +2333,39 @@
   text-transform: none;
 }
 
+.ai-password-warning {
+  margin-top: 0.6rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--warn);
+  border-left: 3px solid var(--warn);
+  border-radius: 8px;
+  background: var(--warn-soft);
+}
+
+.ai-password-warning > strong {
+  color: var(--warn);
+  font-size: 0.8rem;
+}
+
+.ai-password-warning > p {
+  margin-top: 0.3rem;
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.ai-password-warning ul {
+  margin: 0.4rem 0;
+  padding-left: 1rem;
+  color: var(--text-faint);
+  font-size: 0.66rem;
+}
+
+.ai-password-warning code {
+  font-size: 0.64rem;
+  overflow-wrap: anywhere;
+}
+
 .ai-evidence-summary {
   display: flex;
   gap: 0.8rem;

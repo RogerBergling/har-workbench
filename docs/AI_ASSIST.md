@@ -147,6 +147,12 @@ Consent is layered and fail-closed:
    Send button stays disabled until checked.
 3. **Raw-log consent** — separate checkbox for raw console/OneGate logs, default
    off for every question.
+4. **Password review** — before any evidence is sent, the app scans the exact
+   payload for password fields (`password`, `passwd`, `pwd`, `lösenord`,
+   `losenord`). It shows the count and locations and requires an explicit
+   **Replace passwords and send** action. Every detected value is replaced with
+   the literal word `password` in the outgoing payload only. Tokens, session
+   cookies and the local workspace are left unchanged.
 
 The UI shows:
 
@@ -154,6 +160,8 @@ The UI shows:
 - imported evidence counts and the events included;
 - whether the payload is redacted or raw;
 - a JSON preview of exactly what will be sent;
+- a password review with the number and locations of detected password values,
+  before any payload leaves the browser;
 - a warning that raw logs may contain cookies, tokens and personal data.
 
 No request runs on import, tab switch or page load. The question and answer are
@@ -179,7 +187,8 @@ It excludes by default:
 When the user checks **Include raw console and OneGate logs**, the selected raw
 blocks may be sent. This is a deliberate data transfer to OpenCode Cloud. Raw
 logs can contain credentials and personal data; the checkbox resets every
-question.
+question. Regardless of mode, the UI scans the payload first; if it still contains
+password values, the password review is required before sending.
 
 ## Prompt-injection protection
 
@@ -202,7 +211,7 @@ The model has no tools, filesystem or network access from this request.
 | API key theft | key only in the server-side companion; env/secret manager |
 | Browser key exposure | key never sent to the SPA; CSP allows same-origin only |
 | Cross-user access | single local AI account, session-scoped; use separate deployments for separate users |
-| Sensitive evidence sent | explicit session + per-question consent; summary default; raw checkbox |
+| Sensitive evidence sent | explicit session + per-question consent; summary default; raw checkbox; password-only review replaces every detected value with `password` |
 | Prompt injection | fixed system prompt; evidence as JSON; no tools; citations |
 | Cost/DoS | server rate limits, max input bytes, timeout, max tokens |
 | Hallucinated root cause | hypotheses only; deterministic insights remain primary |
