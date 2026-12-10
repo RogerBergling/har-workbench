@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.12** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.13** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -196,7 +196,7 @@ HAR Workbench is opinionated:
   jump with First/Previous/Next/Last or numbered pages above the table, and see
   the visible range and total. The setting is remembered.
 - **Time range**: restrict the Combined timeline with From/To date-time fields
-  and Clear time.
+  and Clear time. **Zone** defaults to UTC and can be switched to local time.
 - **Raw log search**: search every imported line this session, including ignored
   OneGate lines and net-export metadata, with paging through up to 20,000 matches.
 - **Cross-source correlation**: match console messages and gateway requests by

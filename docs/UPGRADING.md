@@ -1,5 +1,17 @@
 # Upgrading
 
+## To 1.2.13
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. The timeline From/To filter now uses **UTC by default**, matching `Z`
+   timestamps. Use the **Zone** selector to switch to browser local time.
+3. No configuration change is required.
+
 ## To 1.2.12
 
 1. Pull/recreate both images:

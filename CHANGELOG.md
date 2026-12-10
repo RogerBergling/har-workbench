@@ -3,6 +3,15 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.13] - 2026-12-10
+
+### Fixed
+
+- Time-range filtering now interprets **From/To as UTC by default**, matching
+  ISO log timestamps ending in `Z`. A request at `2026-12-10T07:44:19.206Z` now
+  matches a `07:44:15–07:45:15` filter regardless of the browser timezone.
+- Added a **Zone** selector: UTC (default) or browser local time.
+
 ## [1.2.12] - 2026-12-10
 
 ### Changed

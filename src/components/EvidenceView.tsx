@@ -9,6 +9,7 @@ import type {
 } from '../lib/evidence/types'
 import type { EvidenceCorrelation } from '../lib/evidence/correlate'
 import type { EvidenceInsight, EvidenceInsightSeverity } from '../lib/evidence/insights'
+import { parseTimeBound, type TimeZoneMode } from '../lib/evidence/timeRange'
 import { formatBytes, formatDuration, formatNumber, formatTime } from '../lib/format'
 import { DEFAULT_REDACTION_OPTIONS, redactText } from '../lib/security/redact'
 import { Badge, Card, EmptyPanel, Metric, SectionHeading } from './ui'
@@ -187,12 +188,6 @@ function matchesLevel(row: TimelineRow, filter: LevelFilter): boolean {
 function matchesMethod(row: TimelineRow, filter: MethodFilter): boolean {
   if (filter === 'all') return true
   return row.method?.toUpperCase() === filter
-}
-
-function parseTimeBound(value: string): number | null {
-  if (!value) return null
-  const parsed = new Date(value).getTime()
-  return Number.isFinite(parsed) ? parsed : null
 }
 
 function matchesTimeRange(row: TimelineRow, from: number | null, to: number | null): boolean {
@@ -380,6 +375,7 @@ export function EvidenceView({
   const [query, setQuery] = useState('')
   const [timeFrom, setTimeFrom] = useState('')
   const [timeTo, setTimeTo] = useState('')
+  const [timeZoneMode, setTimeZoneMode] = useState<TimeZoneMode>('utc')
   const [rawQuery, setRawQuery] = useState('')
   const [pageSize, setPageSize] = useState(initialPageSize)
   const [timelinePage, setTimelinePage] = useState(0)
@@ -394,7 +390,7 @@ export function EvidenceView({
       selectedSources.includes(row.source) &&
       matchesLevel(row, levelFilter) &&
       matchesMethod(row, methodFilter) &&
-      matchesTimeRange(row, parseTimeBound(timeFrom), parseTimeBound(timeTo)) &&
+      matchesTimeRange(row, parseTimeBound(timeFrom, timeZoneMode), parseTimeBound(timeTo, timeZoneMode)) &&
       rowMatches(row, query),
   )
   const rawMatches = useMemo(() => {
@@ -901,6 +897,20 @@ export function EvidenceView({
                   aria-label="Timeline to time"
                 />
               </label>
+              <label className="muted small">
+                Zone{' '}
+                <select
+                  value={timeZoneMode}
+                  onChange={(event) => {
+                    setTimeZoneMode(event.target.value as TimeZoneMode)
+                    setTimelinePage(0)
+                  }}
+                  aria-label="Timeline time zone"
+                >
+                  <option value="utc">UTC</option>
+                  <option value="local">Local</option>
+                </select>
+              </label>
               {timeFrom || timeTo ? (
                 <button
                   type="button"
@@ -914,6 +924,9 @@ export function EvidenceView({
                   Clear time
                 </button>
               ) : null}
+              <span className="muted small">
+                From/To use {timeZoneMode === 'utc' ? 'UTC' : 'browser local time'}.
+              </span>
               <select
                 value={levelFilter}
                 onChange={(event) => {

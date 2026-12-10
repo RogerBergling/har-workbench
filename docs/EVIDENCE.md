@@ -106,6 +106,8 @@ timeline events. This is the main noise reduction. They remain searchable in
   timeline table so they are visible without scrolling.
 - **From** and **To** restrict the timeline to a time range. **Clear time**
   removes it; rows without timestamps are hidden while a range is active.
+- **Zone** selects **UTC** (default) or browser local time. UTC matches ISO
+  timestamps ending in `Z`.
 - Raw log search searches every imported line for the current session, including
   OneGate lines outside request blocks and net-export metadata. It pages through
   up to 20,000 matches.
