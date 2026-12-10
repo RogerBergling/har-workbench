@@ -18,7 +18,9 @@ Everything runs in the browser by default. There is no backend, no analytics and
 no telemetry. The container uses a restrictive CSP; the optional same-origin AI
 companion is the only runtime API path, and it is disabled unless configured.
 
-![HAR Workbench icon](public/icon.svg)
+<img src="docs/har-workbench.svg" alt="HAR Workbench icon" width="96" height="96">
+
+[![blog.bergling.net](https://img.shields.io/badge/blog-blog.bergling.net-21759b?logo=wordpress&logoColor=white)](https://blog.bergling.net)
 
 ## Screenshots
 
