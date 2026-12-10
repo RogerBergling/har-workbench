@@ -93,6 +93,16 @@ timeline events. This is the main noise reduction. They remain searchable in
 - Keeps a bounded raw JSON event for search and inspection.
 - Does not reconstruct packets or request/response bodies.
 
+## HAR ↔ OneGate correlation
+
+Each matched pair shows the HAR request and the gateway log block together:
+
+- HAR: request number, method, URL/host/path, status, timing and size.
+- OneGate: request ID, method, host/URI, response status, vhost, session,
+  redirect, autostart and messages.
+- Pair confidence and reason, plus an expandable raw OneGate block.
+- **Open HAR request** opens the full request drawer.
+
 ## Combined timeline and raw search
 
 - The Combined timeline includes HAR requests, console, OneGate and net-export

@@ -115,6 +115,7 @@ test.describe('HAR Workbench', () => {
     await page.locator('input[aria-label="Import OneGate debug log"]').setInputFiles('src/test/evidence/onegate.log')
     await expect(page.getByText('OneGate autostarted “blis”')).toBeVisible()
     await expect(page.getByText(/Gateway cookies are scoped to/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: /HAR ↔ OneGate correlation/ })).toBeVisible()
     await page.getByLabel('Timeline rows per page').selectOption('10')
     await expect(page.getByText(/Showing 1–10 of/)).toBeVisible()
     await page.getByRole('button', { name: 'Next', exact: true }).click()

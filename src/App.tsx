@@ -71,7 +71,7 @@ function createLogsOnlyDocument(): HarDocument {
     fileSize: 0,
     importedAt: new Date().toISOString(),
     logVersion: '1.2',
-    creator: { name: 'HAR Workbench logs-only', version: '1.2.15' },
+    creator: { name: 'HAR Workbench logs-only', version: '1.2.16' },
     browser: null,
     primaryOrigin: null,
     primaryDomain: null,
@@ -572,7 +572,7 @@ export default function App(): React.ReactElement {
         <footer className="app-footer">
           <span><Icon name="lock" size={13} /> Parsed and analyzed locally in this tab.</span>
           <span>Findings are heuristics · verify against server telemetry before changing production.</span>
-          <span className="mono">v1.2.15</span>
+          <span className="mono">v1.2.16</span>
         </footer>
       ) : null}
 

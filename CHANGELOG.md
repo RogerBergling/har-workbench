@@ -3,6 +3,19 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.16] - 2026-12-10
+
+### Added
+
+- **HAR ↔ OneGate correlation view** in Evidence. Each matched pair shows the
+  HAR request beside the gateway log block: method, URL/host/path, status,
+  timing, size, OneGate request ID, vhost, session, redirect, autostart and
+  messages.
+- Pair confidence and reason are shown; **Open HAR request** opens the request
+  drawer and **OneGate raw block** expands the matched gateway output.
+- Empty-state guidance when OneGate evidence is imported but no HAR request
+  matches.
+
 ## [1.2.15] - 2026-12-10
 
 ### Fixed

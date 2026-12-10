@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.15** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.16** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -188,6 +188,8 @@ HAR Workbench is opinionated:
 - **Evidence import**: browser console `.log`, OneGate debug `.log`, Chrome
   net-export JSON and HAR. OneGate lines are grouped into request blocks; debug
   noise is counted, kept for raw search and not shown as a timeline event.
+- **HAR ↔ OneGate correlation**: paired HAR request and gateway log blocks with
+  confidence, request ID, vhost, session, redirect, autostart and raw details.
 - **Combined timeline**: HAR requests, console, OneGate and net-export events in
   one view, with multi-select source chips, method and HAR/net-export error
   filters. Click a row’s source badge to isolate it, then add another source;

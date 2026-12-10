@@ -1,5 +1,19 @@
 # Upgrading
 
+## To 1.2.16
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. In Evidence, open **HAR ↔ OneGate correlation** to see each matched HAR
+   request beside its gateway log block.
+3. Use **Open HAR request** for the full request drawer and expand **OneGate raw
+   block** for the matched gateway output.
+4. No configuration change is required.
+
 ## To 1.2.15
 
 1. Pull/recreate both images:

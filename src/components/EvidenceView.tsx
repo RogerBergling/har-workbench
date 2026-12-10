@@ -12,7 +12,7 @@ import type { EvidenceInsight, EvidenceInsightSeverity } from '../lib/evidence/i
 import { parseTimeBound, type TimeZoneMode } from '../lib/evidence/timeRange'
 import { formatBytes, formatDuration, formatNumber, formatTime } from '../lib/format'
 import { DEFAULT_REDACTION_OPTIONS, redactText } from '../lib/security/redact'
-import { Badge, Card, EmptyPanel, Metric, SectionHeading } from './ui'
+import { Badge, Card, EmptyPanel, MethodBadge, Metric, SectionHeading, StatusBadge } from './ui'
 import { Icon } from './Icons'
 import { AiAssistant } from './AiAssistant'
 
@@ -414,6 +414,17 @@ export function EvidenceView({
     () => (evidence ? buildRows(document, evidence, correlation) : []),
     [document, evidence, correlation],
   )
+  const oneGatePairs = useMemo(() => {
+    if (!correlation) return []
+    const entries = new Map(document.entries.map((entry) => [entry.id, entry]))
+    return correlation.onegate
+      .flatMap((match) => {
+        const entry = entries.get(match.link.entryId)
+        return entry ? [{ entry, match }] : []
+      })
+      .sort((left, right) => left.entry.index - right.entry.index)
+      .slice(0, 100)
+  }, [correlation, document.entries])
   const filtered = rows.filter(
     (row) =>
       selectedSources.includes(row.source) &&
@@ -909,6 +920,84 @@ export function EvidenceView({
               </div>
             )}
           </Card>
+
+          {evidence.onegate.length > 0 ? (
+            <Card>
+              <SectionHeading
+                title="HAR ↔ OneGate correlation"
+                subtitle="Each pair shows the HAR request and the gateway log block matched to it. Open the HAR request or inspect the OneGate raw block."
+                icon="layers"
+                actions={<Badge tone={oneGatePairs.length > 0 ? 'good' : 'neutral'}>{formatNumber(oneGatePairs.length)} pair{oneGatePairs.length === 1 ? '' : 's'}</Badge>}
+              />
+              {oneGatePairs.length === 0 ? (
+                <EmptyPanel
+                  title="No HAR ↔ OneGate matches"
+                  description="The OneGate log was imported, but no request block matched a HAR request by host, path, method or time. Use the combined timeline to inspect unlinked entries."
+                  icon="search"
+                />
+              ) : (
+                <div className="correlation-list">
+                  {oneGatePairs.map(({ entry, match }) => {
+                    const oneGate = match.item
+                    const gatewayDetails = [
+                      oneGate.vhostId ? `vhid ${oneGate.vhostId}` : '',
+                      oneGate.sessionRef ? `session ${oneGate.sessionRef}` : '',
+                      oneGate.requestId ? `request ${oneGate.requestId}` : '',
+                      oneGate.location ? `Location ${oneGate.location}` : '',
+                      oneGate.autostartResource ? `autostart ${oneGate.autostartResource}` : '',
+                    ].filter(Boolean).join(' · ')
+                    return (
+                      <article className="correlation-pair" key={oneGate.id}>
+                        <div className="correlation-side">
+                          <div className="correlation-head">
+                            <Badge tone="good">HAR</Badge>
+                            <span className="mono small">#{entry.index + 1}</span>
+                            <Badge tone="neutral">{match.link.confidence}</Badge>
+                          </div>
+                          <div className="correlation-line">
+                            <MethodBadge method={entry.method} />
+                            <StatusBadge status={entry.status} />
+                            <strong>{entry.host}{entry.path}</strong>
+                          </div>
+                          <p className="muted small">
+                            {formatDuration(entry.durationMs)} · {formatBytes(entry.sizes.transferBytes)} · {entry.mimeType || 'unknown type'}
+                          </p>
+                          <p className="muted small">{entry.method} {revealSensitive ? entry.url : redactText(entry.url, DEFAULT_REDACTION_OPTIONS)}</p>
+                          <div className="inline-actions">
+                            <button type="button" className="text-button" onClick={() => onOpenEntry(entry.id)}>
+                              Open HAR request
+                            </button>
+                            <span className="muted small">{match.link.reason}</span>
+                          </div>
+                        </div>
+                        <div className="correlation-side">
+                          <div className="correlation-head">
+                            <Badge tone="accent">OneGate</Badge>
+                            <span className="mono small">{oneGate.requestId ? `request ${oneGate.requestId}` : 'request —'}</span>
+                          </div>
+                          <div className="correlation-line">
+                            <MethodBadge method={oneGate.method ?? '?'} />
+                            {oneGate.responseStatus !== null ? <StatusBadge status={oneGate.responseStatus} /> : null}
+                            <strong>{revealSensitive ? `${oneGate.host ?? 'unknown host'}${oneGate.uri ?? ''}` : redactText(`${oneGate.host ?? 'unknown host'}${oneGate.uri ?? ''}`, DEFAULT_REDACTION_OPTIONS)}</strong>
+                          </div>
+                          <p className="muted small">{gatewayDetails || 'No gateway fields parsed'}</p>
+                          <p className="muted small">
+                            {oneGate.messages.slice(0, 3).map((message) => revealSensitive ? message : redactText(message, DEFAULT_REDACTION_OPTIONS)).join(' · ') || 'No OneGate messages'}
+                          </p>
+                          <details>
+                            <summary>OneGate raw block</summary>
+                            <pre className="code-preview small-code">
+                              {revealSensitive ? short(oneGate.raw, 4_000) : redactText(short(oneGate.raw, 4_000), DEFAULT_REDACTION_OPTIONS)}
+                            </pre>
+                          </details>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </Card>
+          ) : null}
         </>
       )}
 

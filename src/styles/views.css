@@ -2173,6 +2173,41 @@
   padding: 0.25rem 0.5rem;
 }
 
+.correlation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.correlation-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-strong);
+}
+
+.correlation-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.correlation-head,
+.correlation-line {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.correlation-line strong {
+  overflow-wrap: anywhere;
+}
+
 .evidence-filters input[type="datetime-local"],
 .evidence-filters input[type="number"] {
   max-width: 190px;
@@ -3608,6 +3643,10 @@ a.drawer-url:hover {
 
   .evidence-import-grid,
   .evidence-explanation {
+    grid-template-columns: 1fr;
+  }
+
+  .correlation-pair {
     grid-template-columns: 1fr;
   }
 
