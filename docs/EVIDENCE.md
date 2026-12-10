@@ -97,6 +97,13 @@ timeline events. This is the main noise reduction. They remain searchable in
 
 - The Combined timeline includes HAR requests, console, OneGate and net-export
   events, with multi-select source chips, method and error filters.
+- A visible `#` line index is the first column. Use **Lines From/To** to show a
+  range such as 100–189; **Clear lines** removes it. Search matches `#100`.
+- Timeline search includes full URLs and methods, so `GET https://host/...`
+  matches even when the visible title only shows `GET host/path`.
+- Multi-term raw search matches across an 8-line window; scheme prefixes are
+  ignored, so method and host can be on separate lines.
+- Raw log search has its own line-range fields.
 - Click a source badge on a row to isolate that source; click another source chip
   or badge to add it. For example, HAR + OneGate only. **All** restores every
   source.

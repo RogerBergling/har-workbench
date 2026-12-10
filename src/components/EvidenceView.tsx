@@ -146,6 +146,8 @@ interface TimelineRow {
   confidence: string | null
   status: number | null
   method: string | null
+  lineNumber: number
+  searchText: string
 }
 
 function severityTone(severity: EvidenceInsightSeverity): 'bad' | 'warn' | 'info' {
@@ -169,7 +171,7 @@ function short(value: string, length = 260): string {
 
 function rowMatches(row: TimelineRow, query: string): boolean {
   if (!query) return true
-  const haystack = `${row.title} ${row.detail} ${row.raw}`.toLowerCase()
+  const haystack = `#${row.lineNumber} ${row.lineNumber} ${row.searchText}`.toLowerCase()
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => haystack.includes(term))
 }
 
@@ -195,6 +197,19 @@ function matchesTimeRange(row: TimelineRow, from: number | null, to: number | nu
   if (row.timestampMs === null) return false
   if (from !== null && row.timestampMs < from) return false
   if (to !== null && row.timestampMs > to) return false
+  return true
+}
+
+function parseLineBound(value: string): number | null {
+  if (!value) return null
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+function matchesLineRange(row: TimelineRow, from: number | null, to: number | null): boolean {
+  if (from === null && to === null) return true
+  if (from !== null && row.lineNumber < from) return false
+  if (to !== null && row.lineNumber > to) return false
   return true
 }
 
@@ -235,6 +250,8 @@ function buildRows(
       confidence: 'HAR',
       status: entry.status,
       method: entry.method,
+      lineNumber: 0,
+      searchText: `${entry.method} ${entry.url} ${entry.host}${entry.path} ${entry.status} ${entry.mimeType}`,
     })
   }
 
@@ -257,6 +274,8 @@ function buildRows(
       confidence: link?.confidence ?? null,
       status: null,
       method: null,
+      lineNumber: 0,
+      searchText: `${entry.level} ${entry.message} ${entry.sourceUrl ?? ''} ${entry.raw}`,
     })
   }
 
@@ -294,6 +313,8 @@ function buildRows(
       confidence: link?.confidence ?? null,
       status: entry.responseStatus,
       method: entry.method,
+      lineNumber: 0,
+      searchText: `${entry.method ?? ''} https://${entry.host ?? ''}${entry.uri ?? ''} http://${entry.host ?? ''}${entry.uri ?? ''} ${entry.host ?? ''} ${entry.uri ?? ''} ${entry.raw}`,
     })
   }
 
@@ -322,15 +343,19 @@ function buildRows(
       confidence: null,
       status: null,
       method: null,
+      lineNumber: 0,
+      searchText: `${entry.eventType} ${entry.phase} ${entry.message} ${entry.raw}`,
     })
   }
 
-  return rows.sort((a, b) => {
-    if (a.timestampMs === null && b.timestampMs === null) return a.order - b.order
-    if (a.timestampMs === null) return 1
-    if (b.timestampMs === null) return -1
-    return a.timestampMs - b.timestampMs
-  })
+  return rows
+    .sort((a, b) => {
+      if (a.timestampMs === null && b.timestampMs === null) return a.order - b.order
+      if (a.timestampMs === null) return 1
+      if (b.timestampMs === null) return -1
+      return a.timestampMs - b.timestampMs
+    })
+    .map((row, index) => ({ ...row, lineNumber: index + 1 }))
 }
 
 export function EvidenceView({
@@ -376,6 +401,10 @@ export function EvidenceView({
   const [timeFrom, setTimeFrom] = useState('')
   const [timeTo, setTimeTo] = useState('')
   const [timeZoneMode, setTimeZoneMode] = useState<TimeZoneMode>('utc')
+  const [lineFrom, setLineFrom] = useState('')
+  const [lineTo, setLineTo] = useState('')
+  const [rawLineFrom, setRawLineFrom] = useState('')
+  const [rawLineTo, setRawLineTo] = useState('')
   const [rawQuery, setRawQuery] = useState('')
   const [pageSize, setPageSize] = useState(initialPageSize)
   const [timelinePage, setTimelinePage] = useState(0)
@@ -391,22 +420,51 @@ export function EvidenceView({
       matchesLevel(row, levelFilter) &&
       matchesMethod(row, methodFilter) &&
       matchesTimeRange(row, parseTimeBound(timeFrom, timeZoneMode), parseTimeBound(timeTo, timeZoneMode)) &&
+      matchesLineRange(row, parseLineBound(lineFrom), parseLineBound(lineTo)) &&
       rowMatches(row, query),
   )
+  const rawLineFromValue = parseLineBound(rawLineFrom)
+  const rawLineToValue = parseLineBound(rawLineTo)
   const rawMatches = useMemo(() => {
-    const terms = rawQuery.toLowerCase().split(/\s+/).filter(Boolean)
+    const terms = rawQuery
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((term) => term.replace(/^https?:\/\//i, ''))
     if (terms.length === 0) return []
-    const matches: Array<{ name: string; kind: EvidenceKind; line: number; text: string }> = []
+    const matches: Array<{ name: string; kind: EvidenceKind; line: number; lineEnd?: number; text: string }> = []
+    const windowSize = 8
+    const multiTerm = terms.length > 1
     for (const log of rawLogs) {
       const lines = log.text.split('\n')
       for (let index = 0; index < lines.length; index += 1) {
+        const lineNumber = index + 1
+        if (rawLineFromValue !== null && lineNumber < rawLineFromValue) continue
+        if (rawLineToValue !== null && lineNumber > rawLineToValue) continue
+        if (multiTerm) {
+          const end = Math.min(index + windowSize, rawLineToValue ?? lines.length)
+          const windowLines = lines.slice(index, end)
+          const haystack = windowLines.join(' ').toLowerCase()
+          if (windowLines.length > 0 && terms.every((term) => haystack.includes(term))) {
+            matches.push({
+              name: log.name,
+              kind: log.kind,
+              line: lineNumber,
+              lineEnd: lineNumber + windowLines.length - 1,
+              text: short(windowLines.filter((line) => line.trim()).join(' ⏎ '), 500),
+            })
+            if (matches.length >= 20_000) return matches
+            index += windowLines.length - 1
+          }
+          continue
+        }
         const line = lines[index] ?? ''
         const lower = line.toLowerCase()
         if (line.trim() && terms.every((term) => lower.includes(term))) {
           matches.push({
             name: log.name,
             kind: log.kind,
-            line: index + 1,
+            line: lineNumber,
             text: short(line, 300),
           })
           if (matches.length >= 20_000) return matches
@@ -414,7 +472,7 @@ export function EvidenceView({
       }
     }
     return matches
-  }, [rawLogs, rawQuery])
+  }, [rawLogs, rawQuery, rawLineFromValue, rawLineToValue])
 
   const timelinePageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const safeTimelinePage = Math.min(timelinePage, timelinePageCount - 1)
@@ -696,6 +754,47 @@ export function EvidenceView({
                   ))}
                 </select>
               </label>
+              <label className="muted small">
+                Lines{' '}
+                <input
+                  type="number"
+                  min="1"
+                  value={rawLineFrom}
+                  onChange={(event) => {
+                    setRawLineFrom(event.target.value)
+                    setRawPage(0)
+                  }}
+                  placeholder="From"
+                  aria-label="Raw search line from"
+                />
+              </label>
+              <label className="muted small">
+                to{' '}
+                <input
+                  type="number"
+                  min="1"
+                  value={rawLineTo}
+                  onChange={(event) => {
+                    setRawLineTo(event.target.value)
+                    setRawPage(0)
+                  }}
+                  placeholder="To"
+                  aria-label="Raw search line to"
+                />
+              </label>
+              {rawLineFrom || rawLineTo ? (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    setRawLineFrom('')
+                    setRawLineTo('')
+                    setRawPage(0)
+                  }}
+                >
+                  Clear lines
+                </button>
+              ) : null}
               <span className="muted small">
                 {rawQuery
                   ? `${formatNumber(rawMatches.length)} match${rawMatches.length === 1 ? '' : 'es'}${rawMatches.length >= 20_000 ? ' (first 20 000 shown)' : ''}`
@@ -716,7 +815,7 @@ export function EvidenceView({
                       <tr key={`${match.name}-${match.line}-${index}`}>
                         <td className="mono small">{match.name}</td>
                         <td><Badge tone="neutral">{match.kind}</Badge></td>
-                        <td className="mono small">{match.line}</td>
+                        <td className="mono small">{match.lineEnd && match.lineEnd !== match.line ? `${match.line}–${match.lineEnd}` : match.line}</td>
                         <td className="evidence-event"><span>{match.text}</span></td>
                       </tr>
                     ))}
@@ -738,7 +837,9 @@ export function EvidenceView({
               </>
             ) : null}
             <p className="muted small">
-              Raw search is available for files imported in this session. Saved workspace evidence keeps parsed events only.
+              Multi-term raw search matches across up to 8 lines, so a method and host on separate
+              lines still match. Raw search is available for files imported in this session; saved
+              workspace evidence keeps parsed events only.
             </p>
           </>
         )}
@@ -927,6 +1028,47 @@ export function EvidenceView({
               <span className="muted small">
                 From/To use {timeZoneMode === 'utc' ? 'UTC' : 'browser local time'}.
               </span>
+              <label className="muted small">
+                Lines{' '}
+                <input
+                  type="number"
+                  min="1"
+                  value={lineFrom}
+                  onChange={(event) => {
+                    setLineFrom(event.target.value)
+                    setTimelinePage(0)
+                  }}
+                  placeholder="From"
+                  aria-label="Timeline line from"
+                />
+              </label>
+              <label className="muted small">
+                to{' '}
+                <input
+                  type="number"
+                  min="1"
+                  value={lineTo}
+                  onChange={(event) => {
+                    setLineTo(event.target.value)
+                    setTimelinePage(0)
+                  }}
+                  placeholder="To"
+                  aria-label="Timeline line to"
+                />
+              </label>
+              {lineFrom || lineTo ? (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    setLineFrom('')
+                    setLineTo('')
+                    setTimelinePage(0)
+                  }}
+                >
+                  Clear lines
+                </button>
+              ) : null}
               <select
                 value={levelFilter}
                 onChange={(event) => {
@@ -977,11 +1119,12 @@ export function EvidenceView({
               <div className="table-scroll table-tall">
                 <table className="data-table evidence-table">
                   <thead>
-                    <tr><th>Time</th><th>Source</th><th>Level</th><th>Event</th><th>Request</th></tr>
+                    <tr><th>#</th><th>Time</th><th>Source</th><th>Level</th><th>Event</th><th>Request</th></tr>
                   </thead>
                   <tbody>
                     {timelineRows.map((row) => (
                       <tr key={`${row.source}-${row.id}`}>
+                        <td className="mono small evidence-line">{row.lineNumber}</td>
                         <td className="mono small evidence-time">{row.timestampLabel ?? formatTime(row.timestampMs)}</td>
                         <td>
                           <button

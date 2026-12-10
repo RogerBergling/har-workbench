@@ -1,5 +1,32 @@
 # Upgrading
 
+## To 1.2.15
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. Timeline search now matches full URLs, including `GET https://host/...`.
+3. Multi-term raw search matches across up to 8 lines, so method and host can be
+   on separate lines.
+4. No configuration change is required.
+
+## To 1.2.14
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. The Combined timeline now has a visible `#` line index.
+3. Use **Lines From/To** to show a range such as 100–189, and **Clear lines**
+   to remove it.
+4. Raw log search has its own line-range fields.
+5. No configuration change is required.
+
 ## To 1.2.13
 
 1. Pull/recreate both images:

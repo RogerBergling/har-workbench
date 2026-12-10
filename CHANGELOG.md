@@ -3,6 +3,29 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.15] - 2026-12-10
+
+### Fixed
+
+- Combined timeline search now includes the full URL, scheme, host, method and
+  status in its search text. Queries such as `GET https://produtv...` match HAR
+  and OneGate rows instead of requiring the scheme and method in the visible
+  title.
+- Multi-term raw-log search now matches across an 8-line window, so a `GET`
+  request line and a host on the following line match together. `http://` and
+  `https://` prefixes are ignored for raw line matching.
+
+## [1.2.14] - 2026-12-10
+
+### Added
+
+- **Visible line index** (`#`) as the first Combined timeline column. The index
+  is stable across source/time/method filters.
+- **Line-range filter** with From/To and Clear lines. For example, show only
+  lines 100–189.
+- Timeline search matches `#100` or `100` against the line index.
+- Raw log search also has From/To line-range fields and Clear lines.
+
 ## [1.2.13] - 2026-12-10
 
 ### Fixed

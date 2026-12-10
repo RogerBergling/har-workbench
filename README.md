@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.13** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.15** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -192,6 +192,11 @@ HAR Workbench is opinionated:
   one view, with multi-select source chips, method and HAR/net-export error
   filters. Click a row’s source badge to isolate it, then add another source;
   **All** restores everything.
+- **Line index and range**: every timeline row has a visible `#`; use Lines
+  From/To to show only a range such as 100–189. Raw search has its own line
+  range.
+- **URL-aware search**: `GET https://host/...` works in the timeline, and
+  multi-term raw search matches method and host across a small line window.
 - **Paged results**: choose 10–5,000 rows per page (including 20, 30 and 50),
   jump with First/Previous/Next/Last or numbered pages above the table, and see
   the visible range and total. The setting is remembered.

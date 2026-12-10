@@ -2173,7 +2173,8 @@
   padding: 0.25rem 0.5rem;
 }
 
-.evidence-filters input[type="datetime-local"] {
+.evidence-filters input[type="datetime-local"],
+.evidence-filters input[type="number"] {
   max-width: 190px;
   padding: 0.25rem 0.35rem;
   border: 1px solid var(--border);
@@ -2181,6 +2182,15 @@
   background: var(--panel);
   color: var(--text);
   font: inherit;
+}
+
+.evidence-filters input[type="number"] {
+  width: 4.5rem;
+}
+
+.evidence-line {
+  width: 3rem;
+  color: var(--text-faint);
 }
 
 .evidence-table {
