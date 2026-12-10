@@ -102,8 +102,8 @@ timeline events. This is the main noise reduction. They remain searchable in
   source.
 - Use **Rows per page** to choose 10–5,000 rows (including 20, 30 and 50). The
   choice is remembered in local storage.
-- **First/Previous/Next/Last** and numbered page buttons move through all
-  matching events; the old 500-row display cap is gone.
+- **First/Previous/Next/Last** and numbered page buttons are shown above the
+  timeline table so they are visible without scrolling.
 - **From** and **To** restrict the timeline to a time range. **Clear time**
   removes it; rows without timestamps are hidden while a range is active.
 - Raw log search searches every imported line for the current session, including

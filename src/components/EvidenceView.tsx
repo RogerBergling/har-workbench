@@ -944,6 +944,20 @@ export function EvidenceView({
               </label>
               <span className="muted small">{formatNumber(filtered.length)} of {formatNumber(rows.length)} events</span>
             </div>
+            {filtered.length > 0 ? (
+              <>
+                <p className="muted small">
+                  Showing {formatNumber(timelineStart + 1)}–{formatNumber(Math.min(timelineStart + pageSize, filtered.length))} of {formatNumber(filtered.length)}
+                  {timeFrom || timeTo ? ' · rows without timestamps are hidden' : ''}
+                </p>
+                <Pagination
+                  page={safeTimelinePage}
+                  pageCount={timelinePageCount}
+                  onChange={setTimelinePage}
+                  label="Timeline pages"
+                />
+              </>
+            ) : null}
             {filtered.length === 0 ? (
               <p className="muted">No evidence events match the filters.</p>
             ) : (
@@ -996,20 +1010,6 @@ export function EvidenceView({
                 </table>
               </div>
             )}
-            {filtered.length > 0 ? (
-              <>
-                <p className="muted small">
-                  Showing {formatNumber(timelineStart + 1)}–{formatNumber(Math.min(timelineStart + pageSize, filtered.length))} of {formatNumber(filtered.length)}
-                  {timeFrom || timeTo ? ' · rows without timestamps are hidden' : ''}
-                </p>
-                <Pagination
-                  page={safeTimelinePage}
-                  pageCount={timelinePageCount}
-                  onChange={setTimelinePage}
-                  label="Timeline pages"
-                />
-              </>
-            ) : null}
           </Card>
         ) : null}
     </div>

@@ -1,5 +1,16 @@
 # Upgrading
 
+## To 1.2.12
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. The Combined timeline’s numbered pagination is now above the table.
+3. No configuration change is required.
+
 ## To 1.2.11
 
 1. Pull/recreate both images:

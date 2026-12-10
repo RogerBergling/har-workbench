@@ -3,6 +3,14 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.12] - 2026-12-10
+
+### Changed
+
+- Moved the Combined timeline’s visible-range text and numbered pagination
+  above the table, so First/Previous/page numbers/Next/Last are visible without
+  scrolling past the rows.
+
 ## [1.2.11] - 2026-12-10
 
 ### Added
