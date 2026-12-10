@@ -256,6 +256,17 @@ export function buildAiCase(
     ...(raw ? { raw: short(entry.raw, 4_000) } : {}),
   }))
 
+  const netlogEntries = (evidence?.netlog ?? []).slice(0, 30).map((entry) => ({
+    timestamp: entry.timestampLabel,
+    eventType: entry.eventType,
+    phase: entry.phase,
+    sourceType: entry.sourceType,
+    sourceId: entry.sourceId,
+    level: entry.level,
+    message: raw ? short(entry.message) : short(clean(entry.message)),
+    ...(raw ? { raw: short(entry.raw, 4_000) } : {}),
+  }))
+
   return {
     har: {
       fileName: document.fileName,
@@ -275,6 +286,7 @@ export function buildAiCase(
     console: consoleEntries,
     requests,
     onegate: oneGateEntries,
+    netlog: netlogEntries,
     report: buildReport(analysis),
     mode: raw ? 'raw' : 'summary',
   }

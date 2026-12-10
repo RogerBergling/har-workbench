@@ -1,5 +1,6 @@
 import {
   EVIDENCE_MAX_CONSOLE_ENTRIES,
+  EVIDENCE_MAX_NETLOG_ENTRIES,
   EVIDENCE_MAX_ONEGATE_ENTRIES,
   EVIDENCE_MESSAGE_LIMIT,
   EVIDENCE_RAW_LIMIT,
@@ -8,6 +9,8 @@ import {
   type EvidenceBundle,
   type EvidenceFile,
   type EvidenceHeader,
+  type NetlogEvidenceEntry,
+  type NetlogLevel,
   type OneGateEvidenceEntry,
 } from './types'
 
@@ -121,7 +124,10 @@ function sanitizeFiles(value: unknown): EvidenceFile[] {
   if (!Array.isArray(value)) return []
   return value.slice(0, 20).flatMap((item): EvidenceFile[] => {
     if (!isRecord(item)) return []
-    const kind = item.kind === 'console' || item.kind === 'onegate' ? item.kind : null
+    const kind =
+      item.kind === 'console' || item.kind === 'onegate' || item.kind === 'netlog'
+        ? item.kind
+        : null
     if (!kind) return []
     return [
       {
@@ -137,6 +143,32 @@ function sanitizeFiles(value: unknown): EvidenceFile[] {
   })
 }
 
+function sanitizeNetlog(value: unknown): NetlogEvidenceEntry[] {
+  if (!Array.isArray(value)) return []
+  const levels: NetlogLevel[] = ['error', 'warning', 'info', 'debug']
+  return value.slice(0, EVIDENCE_MAX_NETLOG_ENTRIES).flatMap((item, index): NetlogEvidenceEntry[] => {
+    if (!isRecord(item)) return []
+    return [
+      {
+        id: asString(item.id, 80) || `netlog-${index}`,
+        source: 'netlog',
+        timestampMs: asNumberOrNull(item.timestampMs),
+        timestampLabel: asStringOrNull(item.timestampLabel, 80),
+        eventType: asString(item.eventType, 300) || 'unknown-event',
+        phase: asString(item.phase, 80) || 'unknown-phase',
+        sourceType: asStringOrNull(item.sourceType, 80),
+        sourceId: asStringOrNull(item.sourceId, 80),
+        level: levels.includes(item.level as NetlogLevel)
+          ? (item.level as NetlogLevel)
+          : 'info',
+        message: asString(item.message, EVIDENCE_MESSAGE_LIMIT),
+        raw: asString(item.raw, EVIDENCE_RAW_LIMIT),
+        eventIndex: asNumberOrNull(item.eventIndex) ?? index + 1,
+      },
+    ]
+  })
+}
+
 /** Re-validates decrypted/imported evidence before it reaches React. */
 export function sanitizeEvidenceBundle(value: unknown): EvidenceBundle | undefined {
   if (!isRecord(value) || value.version !== 1) return undefined
@@ -145,6 +177,7 @@ export function sanitizeEvidenceBundle(value: unknown): EvidenceBundle | undefin
     files: sanitizeFiles(value.files),
     console: sanitizeConsole(value.console),
     onegate: sanitizeOneGate(value.onegate),
+    netlog: sanitizeNetlog(value.netlog),
     warnings: asStringArray(value.warnings, 50),
   }
 }

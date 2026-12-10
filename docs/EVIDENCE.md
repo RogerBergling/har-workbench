@@ -1,12 +1,17 @@
-# Evidence import: HAR, console and OneGate logs
+# Evidence import: HAR, console, OneGate and Chrome net-export
 
-The Evidence view combines three sources:
+The Evidence view combines four sources:
 
 | Source | What it adds |
 | --- | --- |
 | HAR | requests, responses, headers, cookies, bodies, timings, cache metadata |
 | Browser console `.log` | CSP/CORS/mixed-content messages, module MIME failures, cookie rejection, uncaught JavaScript, network errors |
 | OneGate debug `.log` | vhost selection, upstream/autostart decisions, session bootstrap, redirects, gateway responses |
+| Chrome net-export JSON | DNS, connection, TLS, HTTP/2, QUIC, proxy and request events from `chrome://net-export` |
+
+You can start with a HAR or with logs only. A HAR can be added later without
+losing imported logs. The Combined timeline shows HAR requests and all imported
+log sources.
 
 ## Capturing
 
@@ -32,6 +37,15 @@ The Evidence view combines three sources:
 - Include the request block for the successful first app and the failing target
   request.
 - Keep the original line format and timestamps. Redact secret values, not syntax.
+
+### Chrome net-export
+
+- Open `chrome://net-export/`, choose **Everything**, start logging, reproduce
+  the issue, then stop and save the JSON file.
+- The file is a netlog, not a HAR. Use the **Chrome net-export** import, not
+  **Open HAR**.
+- The parser decodes event types, phases, source IDs, timestamps and the most
+  useful DNS/connection/TLS/HTTP/QUIC fields.
 
 ## What the parser does
 
@@ -67,7 +81,26 @@ and un-prefixed HTTP response lines belong to that block. The parser extracts:
 
 Debug-only lines such as “Waiting for next request”, `RequestList.get`,
 connection handlers and session timers stay in the raw block but are not shown as
-timeline events. This is the main noise reduction.
+timeline events. This is the main noise reduction. They remain searchable in
+**Raw log search** for the current session.
+
+### Chrome net-export
+
+- Accepts object-form and array-form netlog events.
+- Maps numeric event types and phases through `constants`.
+- Adds `timeTickOffset` to event time and shows ISO timestamps.
+- Summarizes URL, host, address, error and status fields.
+- Keeps a bounded raw JSON event for search and inspection.
+- Does not reconstruct packets or request/response bodies.
+
+## Combined timeline and raw search
+
+- The Combined timeline includes HAR requests, console, OneGate and net-export
+  events, with source and error filters.
+- Selecting a HAR row opens the request drawer.
+- Raw log search searches every imported line for the current session, including
+  OneGate lines outside request blocks and net-export metadata.
+- Saved workspace evidence keeps parsed events only; raw search is session-only.
 
 ## Timestamps and correlation
 
@@ -83,7 +116,9 @@ timeline events. This is the main noise reduction.
 ## Limits
 
 - Console entries: 20,000 per bundle.
-- OneGate request blocks: 10,000 per bundle.
+- OneGate request blocks: 10,000 per bundle by default. Set
+  `VITE_EVIDENCE_MAX_ONEGATE_ENTRIES` and rebuild the static image to change it.
+- Chrome net-export events: 20,000 per bundle.
 - Message length, raw length and total evidence size are capped.
 - Imported evidence can be large; the workspace rejects bundles above the
   configured size limit.

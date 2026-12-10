@@ -1,5 +1,25 @@
 # Upgrading
 
+## To 1.2.8
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. To use log-only mode, open the landing page and choose **No HAR? Analyze
+   console, OneGate or Chrome net-export logs**.
+3. Chrome `chrome://net-export` JSON can be imported in Evidence. DevTools
+   Network exports are HAR files and continue to use **Open HAR**.
+4. Before sending raw logs to AI, review the new sensitive-data warning. It
+   covers tokens, cookies, authorization headers, session IDs, emails, cards and
+   other redactable values. Passwords remain the literal word `password` when
+   other values are redacted.
+5. `VITE_EVIDENCE_MAX_ONEGATE_ENTRIES` is a build-time limit. Add it to `.env`
+   and rebuild the static image to change it from the default 10000.
+6. No configuration change is required.
+
 ## To 1.2.7
 
 1. Pull/recreate both images:

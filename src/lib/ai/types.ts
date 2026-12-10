@@ -91,6 +91,16 @@ export interface AiCase {
     messages: string[]
     raw?: string
   }>
+  netlog: Array<{
+    timestamp: string | null
+    eventType: string
+    phase: string
+    sourceType: string | null
+    sourceId: string | null
+    level: string
+    message: string
+    raw?: string
+  }>
   report: AiReport
   mode: 'summary' | 'raw'
 }

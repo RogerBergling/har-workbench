@@ -1,0 +1,41 @@
+{
+  "constants": {
+    "timeTickOffset": "1700000000000",
+    "logEventTypes": {
+      "URL_REQUEST": 2,
+      "HTTP_TRANSACTION_READ_RESPONSE_HEADERS": 3,
+      "ERR_FAILED": 4
+    },
+    "logEventPhase": {
+      "PHASE_BEGIN": 1,
+      "PHASE_END": 2
+    },
+    "logSourceType": {
+      "URL_REQUEST": 1,
+      "SOCKET": 2
+    }
+  },
+  "events": [
+    {
+      "time": "100",
+      "type": 2,
+      "phase": 1,
+      "source": { "id": 1, "type": 1 },
+      "params": { "url": "https://example.com/", "method": "GET" }
+    },
+    {
+      "time": "150",
+      "type": 3,
+      "phase": 2,
+      "source": { "id": 1, "type": 1 },
+      "params": { "status_code": 200 }
+    },
+    {
+      "time": "200",
+      "type": 4,
+      "phase": 2,
+      "source": { "id": 2, "type": 2 },
+      "params": { "net_error": -100, "bytes": "AAAA" }
+    }
+  ]
+}

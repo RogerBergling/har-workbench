@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHarWorkspace } from './hooks/useHarWorkspace'
 import { useTheme } from './hooks/useTheme'
 import { useAccessibleScrollRegions } from './hooks/useAccessibleScrollRegions'
+import { analyzeHar } from './lib/analysis/analyze'
+import type { HarDocument } from './lib/har/types'
 
 import { CompareView } from './components/CompareView'
 import { CriticalPathView } from './components/CriticalPathView'
@@ -35,10 +37,12 @@ import { ExportDialog } from './components/ExportDialog'
 import { EvidenceView } from './components/EvidenceView'
 import { parseConsoleLog } from './lib/evidence/console'
 import { parseOneGateLog } from './lib/evidence/onegate'
+import { parseNetlog } from './lib/evidence/netlog'
 import { correlateEvidence } from './lib/evidence/correlate'
 import { buildEvidenceInsights } from './lib/evidence/insights'
 import {
   EVIDENCE_MAX_CONSOLE_ENTRIES,
+  EVIDENCE_MAX_NETLOG_ENTRIES,
   EVIDENCE_MAX_ONEGATE_ENTRIES,
   emptyEvidenceBundle,
   type EvidenceBundle,
@@ -60,6 +64,29 @@ const TAB_ICONS: Record<TabId, IconName> = {
   compare: 'layers',
 }
 
+const LOGS_ONLY_FILE = 'logs-only.har'
+function createLogsOnlyDocument(): HarDocument {
+  return {
+    fileName: LOGS_ONLY_FILE,
+    fileSize: 0,
+    importedAt: new Date().toISOString(),
+    logVersion: '1.2',
+    creator: { name: 'HAR Workbench logs-only', version: '1.2.8' },
+    browser: null,
+    primaryOrigin: null,
+    primaryDomain: null,
+    pages: [],
+    entries: [],
+    warnings: [],
+  }
+}
+
+interface RawEvidenceLog {
+  name: string
+  kind: EvidenceKind
+  text: string
+}
+
 export default function App(): React.ReactElement {
   const { state, loadFile, reset } = useHarWorkspace()
   const baseline = useHarWorkspace()
@@ -73,13 +100,16 @@ export default function App(): React.ReactElement {
   const [revealSensitive, setRevealSensitive] = useState(false)
   const [schemas, setSchemas] = useState<SchemaLibrary>(EMPTY_SCHEMA_LIBRARY)
   const [localEvidence, setLocalEvidence] = useState<EvidenceBundle | null>(null)
+  const [logsOnlyDocument, setLogsOnlyDocument] = useState<HarDocument | null>(null)
+  const [logsOnlyAnalysis, setLogsOnlyAnalysis] = useState<ReturnType<typeof analyzeHar> | null>(null)
+  const [rawLogs, setRawLogs] = useState<RawEvidenceLog[]>([])
   const [evidenceBusy, setEvidenceBusy] = useState(false)
   const [evidenceError, setEvidenceError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const previousDocument = useRef<string | null>(null)
 
-  const document = state.status === 'ready' ? state.document : null
-  const analysis = state.status === 'ready' ? state.analysis : null
+  const document = state.status === 'ready' ? state.document : logsOnlyDocument
+  const analysis = state.status === 'ready' ? state.analysis : logsOnlyAnalysis
   const baselineDocument = baseline.state.status === 'ready' ? baseline.state.document : null
   const baselineAnalysis =
     baseline.state.status === 'ready' ? baseline.state.analysis : null
@@ -138,19 +168,34 @@ export default function App(): React.ReactElement {
             files: [...current.files, parsed.file].slice(-20),
             console: [...current.console, ...parsed.entries].slice(-EVIDENCE_MAX_CONSOLE_ENTRIES),
             onegate: current.onegate,
+            netlog: current.netlog ?? [],
             warnings: [...current.warnings, ...parsed.warnings].slice(-30),
           }
-        } else {
+        } else if (kind === 'onegate') {
           const parsed = parseOneGateLog(text, file.name, file.size)
           next = {
             version: 1,
             files: [...current.files, parsed.file].slice(-20),
             console: current.console,
             onegate: [...current.onegate, ...parsed.entries].slice(-EVIDENCE_MAX_ONEGATE_ENTRIES),
+            netlog: current.netlog ?? [],
+            warnings: [...current.warnings, ...parsed.warnings].slice(-30),
+          }
+        } else {
+          const parsed = parseNetlog(text, file.name, file.size)
+          next = {
+            version: 1,
+            files: [...current.files, parsed.file].slice(-20),
+            console: current.console,
+            onegate: current.onegate,
+            netlog: [...(current.netlog ?? []), ...parsed.entries].slice(-EVIDENCE_MAX_NETLOG_ENTRIES),
             warnings: [...current.warnings, ...parsed.warnings].slice(-30),
           }
         }
         setLocalEvidence(next)
+        setRawLogs((logs) =>
+          [...logs, { name: file.name, kind, text: text.slice(0, 2_000_000) }].slice(-20),
+        )
         if (workspace.status === 'ready' && workspace.encrypted) {
           await workspace.saveEvidence(next)
         }
@@ -187,6 +232,7 @@ export default function App(): React.ReactElement {
     setEvidenceBusy(true)
     setEvidenceError(null)
     setLocalEvidence(null)
+    setRawLogs([])
     try {
       if (workspace.status === 'ready' && workspace.payload?.evidence) {
         await workspace.saveEvidence(null, true)
@@ -213,11 +259,10 @@ export default function App(): React.ReactElement {
     if (state.status !== 'ready') return
     if (previousDocument.current === state.document.importedAt) return
     previousDocument.current = state.document.importedAt
-    setTab('overview')
+    setTab(state.document.fileName === LOGS_ONLY_FILE ? 'evidence' : 'overview')
     setSelectedEntryId(null)
     setExportOpen(false)
     setRevealSensitive(false)
-    setLocalEvidence(null)
     setEvidenceError(null)
     resetBaseline()
   }, [state, resetBaseline])
@@ -254,6 +299,24 @@ export default function App(): React.ReactElement {
     loadFile(file)
   }
 
+  const openLogsOnly = useCallback((): void => {
+    const next = createLogsOnlyDocument()
+    reset()
+    setLogsOnlyDocument(next)
+    setLogsOnlyAnalysis(analyzeHar(next))
+    setTab('evidence')
+  }, [reset])
+
+  const resetAll = useCallback((): void => {
+    reset()
+    setLogsOnlyDocument(null)
+    setLogsOnlyAnalysis(null)
+    setLocalEvidence(null)
+    setRawLogs([])
+    setEvidenceError(null)
+    setTab('overview')
+  }, [reset])
+
   const counts = analysis
     ? {
         findings: analysis.findings.filter((finding) => finding.severity !== 'info').length,
@@ -262,13 +325,14 @@ export default function App(): React.ReactElement {
           analysis.security.secrets.severityCounts.warning,
       }
     : null
+  const logsOnly = document?.fileName === LOGS_ONLY_FILE
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="app-header">
         <div className="app-header-inner">
-          <button type="button" className="brand" onClick={reset} title="Close capture and return home">
+          <button type="button" className="brand" onClick={resetAll} title="Close capture and return home">
             <BrandMark size={38} />
             <span className="brand-text">
               <strong>HAR Workbench</strong>
@@ -339,7 +403,7 @@ export default function App(): React.ReactElement {
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
             </button>
             {document ? (
-              <button type="button" className="icon-button" onClick={reset} aria-label="Close capture" title="Close capture">
+              <button type="button" className="icon-button" onClick={resetAll} aria-label="Close capture" title="Close capture">
                 <Icon name="x" size={18} />
               </button>
             ) : null}
@@ -348,7 +412,7 @@ export default function App(): React.ReactElement {
 
         {document ? (
           <nav className="app-tabs" aria-label="Workspace sections">
-            {TAB_ORDER.map((id) => (
+            {TAB_ORDER.filter((id) => !logsOnly || id === 'evidence').map((id) => (
               <button
                 type="button"
                 key={id}
@@ -397,7 +461,7 @@ export default function App(): React.ReactElement {
 
       <div id="main-content" className="app-main">
         {!document || !analysis ? (
-          <LoadScreen state={state} onFile={loadFile} onDemo={openDemo} onReset={reset} />
+          <LoadScreen state={state} onFile={loadFile} onDemo={openDemo} onLogsOnly={openLogsOnly} onReset={resetAll} />
         ) : (
           <>
             {tab === 'overview' ? (
@@ -469,6 +533,7 @@ export default function App(): React.ReactElement {
                 revealSensitive={revealSensitive}
                 busy={evidenceBusy}
                 error={evidenceError}
+                rawLogs={rawLogs}
                 onImport={importEvidence}
                 onClear={clearEvidence}
                 onSave={saveEvidenceToWorkspace}
@@ -507,7 +572,7 @@ export default function App(): React.ReactElement {
         <footer className="app-footer">
           <span><Icon name="lock" size={13} /> Parsed and analyzed locally in this tab.</span>
           <span>Findings are heuristics · verify against server telemetry before changing production.</span>
-          <span className="mono">v1.2.7</span>
+          <span className="mono">v1.2.8</span>
         </footer>
       ) : null}
 

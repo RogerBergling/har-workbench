@@ -168,8 +168,14 @@ Consent is layered and fail-closed:
    payload for password fields (`password`, `passwd`, `pwd`, `lösenord`,
    `losenord`). It shows the count and locations and requires an explicit
    **Replace passwords and send** action. Every detected value is replaced with
-   the literal word `password` in the outgoing payload only. Tokens, session
-   cookies and the local workspace are left unchanged.
+   the literal word `password` in the outgoing payload only. The password step
+   itself does not change tokens or session cookies; the sensitive-data review
+   below can redact them.
+5. **Sensitive-data review** — when the payload still contains tokens, cookies,
+   authorization headers, session IDs, emails, card numbers or other redactable
+   values, the app shows the count and locations with **Redact sensitive values
+   and send**, **Send anyway** and **Cancel**. Password fields are preserved when
+   other values are redacted.
 
 The UI shows:
 
@@ -198,15 +204,15 @@ Default summary mode sends:
   request IDs;
 - the full compact deterministic report: summary metrics, timing, distributions,
   domains, pages, cache, compression, passed checks, warnings and every finding;
-- redacted console/OneGate messages and request metadata.
+- redacted console/OneGate messages, net-export events and request metadata.
 
 The security report never contains raw secret values. The system prompt tells the
 model to confirm or challenge the app’s findings and to state the report counts
 before adding its own observations.
 
-A HAR alone is enough. Console and OneGate logs are optional and only add
-correlation detail. The **AI assist** card is in the Evidence view and is
-available before any console or OneGate log is imported.
+A HAR alone is enough. Console, OneGate and Chrome net-export logs are optional
+and only add correlation detail. The **AI assist** card is in the Evidence view
+and is available in log-only mode, before a HAR is loaded.
 
 It excludes by default:
 

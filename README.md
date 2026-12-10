@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.7** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.8** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -135,7 +135,11 @@ HAR Workbench is opinionated:
 - **Password review before send**: detects `password`, `passwd`, `pwd`,
   `lösenord` and `losenord`, shows the count and locations, and replaces every
   detected value with the literal word `password` only in the outgoing AI
-  payload. Tokens and session cookies are left unchanged.
+  payload.
+- **Sensitive-data review before send**: detects tokens, cookies, authorization
+  headers, session IDs, emails, cards and other redactable values. Choose redact,
+  send anyway, or cancel. Password fields are preserved when other values are
+  redacted.
 - Can confirm or challenge the app’s deterministic report. The AI receives
   summary metrics, timing, distributions, domains, pages, cache, compression,
   passed checks, warnings, security coverage and every finding. Secret values
@@ -179,9 +183,15 @@ HAR Workbench is opinionated:
 
 ### Inspect
 
-- **Evidence import**: load browser console `.log` and OneGate debug `.log`
-  files beside the HAR. OneGate lines are grouped into request blocks; debug
-  noise stays in the raw block and is not shown as an event.
+- **Log-only mode**: start from console, OneGate or Chrome `chrome://net-export`
+  logs without a HAR. Add a HAR later without losing the logs.
+- **Evidence import**: browser console `.log`, OneGate debug `.log`, Chrome
+  net-export JSON and HAR. OneGate lines are grouped into request blocks; debug
+  noise is counted, kept for raw search and not shown as a timeline event.
+- **Combined timeline**: HAR requests, console, OneGate and net-export events in
+  one source-filterable view, with HAR/net-export error filters.
+- **Raw log search**: search every imported line this session, including ignored
+  OneGate lines and net-export metadata.
 - **Cross-source correlation**: match console messages and gateway requests by
   host, path, method, URL and time, with `exact`, `likely` or `approximate`
   confidence. Missing timestamps remain order/text-based rather than invented.

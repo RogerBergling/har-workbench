@@ -17,6 +17,7 @@ const caseData: AiCase = {
   console: [],
   requests: [],
   onegate: [],
+  netlog: [],
   report,
   mode: 'summary',
 }

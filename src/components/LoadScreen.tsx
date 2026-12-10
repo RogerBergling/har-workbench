@@ -42,11 +42,13 @@ export function LoadScreen({
   state,
   onFile,
   onDemo,
+  onLogsOnly,
   onReset,
 }: {
   state: HarWorkspaceState
   onFile: (file: File) => void
   onDemo: () => void
+  onLogsOnly: () => void
   onReset: () => void
 }): React.ReactElement {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -93,6 +95,9 @@ export function LoadScreen({
               Explore the demo capture
             </button>
           </div>
+          <button type="button" className="text-button landing-logs-link" onClick={onLogsOnly}>
+            No HAR? Analyze console, OneGate or Chrome net-export logs →
+          </button>
           <div className="privacy-chips">
             <span>
               <Icon name="lock" size={14} /> 100% in-browser

@@ -9,18 +9,18 @@ import type {
 } from '../lib/evidence/types'
 import type { EvidenceCorrelation } from '../lib/evidence/correlate'
 import type { EvidenceInsight, EvidenceInsightSeverity } from '../lib/evidence/insights'
-import { formatBytes, formatNumber, formatTime } from '../lib/format'
+import { formatBytes, formatDuration, formatNumber, formatTime } from '../lib/format'
 import { DEFAULT_REDACTION_OPTIONS, redactText } from '../lib/security/redact'
 import { Badge, Card, EmptyPanel, Metric, SectionHeading } from './ui'
 import { Icon } from './Icons'
 import { AiAssistant } from './AiAssistant'
 
-type SourceFilter = 'all' | EvidenceKind
-type LevelFilter = 'all' | ConsoleLevel | 'gateway-error'
+type SourceFilter = 'all' | 'console' | 'onegate' | 'netlog' | 'har'
+type LevelFilter = 'all' | ConsoleLevel | 'gateway-error' | 'network-error'
 
 interface TimelineRow {
   id: string
-  source: EvidenceKind
+  source: 'console' | 'onegate' | 'netlog' | 'har'
   timestampMs: number | null
   timestampLabel: string | null
   order: number
@@ -62,10 +62,17 @@ function rowMatches(row: TimelineRow, query: string): boolean {
 function matchesLevel(row: TimelineRow, filter: LevelFilter): boolean {
   if (filter === 'all') return true
   if (filter === 'gateway-error') return row.source === 'onegate' && (row.status === 0 || (row.status !== null && row.status >= 400))
+  if (filter === 'network-error') {
+    return (
+      (row.source === 'netlog' && row.level === 'error') ||
+      (row.source === 'har' && row.status !== null && row.status >= 400)
+    )
+  }
   return row.source === 'console' && row.level === filter
 }
 
 function buildRows(
+  document: HarDocument,
   evidence: EvidenceBundle,
   correlation: EvidenceCorrelation | null,
 ): TimelineRow[] {
@@ -76,6 +83,32 @@ function buildRows(
     (correlation?.onegate ?? []).map((match) => [match.item.id, match.link]),
   )
   const rows: TimelineRow[] = []
+
+  for (const entry of document.entries) {
+    rows.push({
+      id: `har-${entry.id}`,
+      source: 'har',
+      timestampMs: entry.startedAtMs,
+      timestampLabel: entry.startedDateTime,
+      order: entry.index,
+      level: entry.failed ? 'failed' : String(entry.status),
+      levelTone: entry.failed
+        ? 'bad'
+        : entry.status >= 500
+          ? 'bad'
+          : entry.status >= 400
+            ? 'warn'
+            : entry.status >= 300
+              ? 'info'
+              : 'good',
+      title: `${entry.method} ${entry.host}${entry.path}`,
+      detail: `${entry.failed ? 'failed' : `${entry.status} ${entry.statusText}`} · ${entry.mimeType || 'unknown type'} · ${formatDuration(entry.durationMs)}`,
+      raw: `${entry.method} ${entry.url}\n${entry.failed ? 'failed' : `${entry.status} ${entry.statusText}`}\n${formatDuration(entry.durationMs)} · ${formatBytes(entry.sizes.transferBytes)}`,
+      entryId: entry.id,
+      confidence: 'HAR',
+      status: entry.status,
+    })
+  }
 
   for (const entry of evidence.console) {
     const link = consoleLinks.get(entry.id)
@@ -134,6 +167,33 @@ function buildRows(
     })
   }
 
+  for (const entry of evidence.netlog ?? []) {
+    rows.push({
+      id: entry.id,
+      source: 'netlog',
+      timestampMs: entry.timestampMs,
+      timestampLabel: entry.timestampLabel,
+      order: entry.eventIndex,
+      level: entry.level,
+      levelTone:
+        entry.level === 'error'
+          ? 'bad'
+          : entry.level === 'warning'
+            ? 'warn'
+            : entry.level === 'info'
+              ? 'info'
+              : 'neutral',
+      title: entry.eventType,
+      detail: [entry.phase, entry.sourceType, entry.sourceId ? `source ${entry.sourceId}` : '', entry.message]
+        .filter(Boolean)
+        .join(' · '),
+      raw: entry.raw,
+      entryId: null,
+      confidence: null,
+      status: null,
+    })
+  }
+
   return rows.sort((a, b) => {
     if (a.timestampMs === null && b.timestampMs === null) return a.order - b.order
     if (a.timestampMs === null) return 1
@@ -153,6 +213,7 @@ export function EvidenceView({
   revealSensitive,
   busy,
   error,
+  rawLogs,
   onImport,
   onClear,
   onSave,
@@ -168,6 +229,7 @@ export function EvidenceView({
   revealSensitive: boolean
   busy: boolean
   error: string | null
+  rawLogs: Array<{ name: string; kind: EvidenceKind; text: string }>
   onImport: (kind: EvidenceKind, file: File) => Promise<void>
   onClear: () => Promise<void>
   onSave: (allowPlaintext: boolean) => Promise<void>
@@ -175,13 +237,15 @@ export function EvidenceView({
 }): React.ReactElement {
   const consoleInputRef = useRef<HTMLInputElement>(null)
   const oneGateInputRef = useRef<HTMLInputElement>(null)
+  const netlogInputRef = useRef<HTMLInputElement>(null)
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
   const [query, setQuery] = useState('')
+  const [rawQuery, setRawQuery] = useState('')
 
   const rows = useMemo(
-    () => (evidence ? buildRows(evidence, correlation) : []),
-    [evidence, correlation],
+    () => (evidence ? buildRows(document, evidence, correlation) : []),
+    [document, evidence, correlation],
   )
   const filtered = rows.filter(
     (row) =>
@@ -189,6 +253,28 @@ export function EvidenceView({
       matchesLevel(row, levelFilter) &&
       rowMatches(row, query),
   )
+  const rawMatches = useMemo(() => {
+    const terms = rawQuery.toLowerCase().split(/\s+/).filter(Boolean)
+    if (terms.length === 0) return []
+    const matches: Array<{ name: string; kind: EvidenceKind; line: number; text: string }> = []
+    for (const log of rawLogs) {
+      const lines = log.text.split('\n')
+      for (let index = 0; index < lines.length; index += 1) {
+        const line = lines[index] ?? ''
+        const lower = line.toLowerCase()
+        if (line.trim() && terms.every((term) => lower.includes(term))) {
+          matches.push({
+            name: log.name,
+            kind: log.kind,
+            line: index + 1,
+            text: short(line, 300),
+          })
+          if (matches.length >= 200) return matches
+        }
+      }
+    }
+    return matches
+  }, [rawLogs, rawQuery])
   const consoleErrors = evidence?.console.filter((entry) => entry.level === 'error').length ?? 0
   const consoleWarnings = evidence?.console.filter((entry) => entry.level === 'warning').length ?? 0
   const gatewayErrors =
@@ -212,9 +298,9 @@ export function EvidenceView({
           <span className="eyebrow-small">multi-source investigation</span>
           <h1>Evidence</h1>
           <p>
-            Correlate the HAR with browser console output and OneGate debug logs. The HAR shows what
+            Correlate the HAR with browser console output, OneGate debug logs and Chrome net-export. The HAR shows what
             the browser exchanged; the other sources explain why the browser or gateway made that decision.
-            AI assist works with the HAR alone; console and OneGate logs are optional.
+            AI assist works with the HAR alone; console, OneGate and net-export logs are optional.
           </p>
         </div>
         <div className="view-title-meta">
@@ -257,6 +343,17 @@ export function EvidenceView({
           event.target.value = ''
         }}
       />
+      <input
+        ref={netlogInputRef}
+        type="file"
+        className="visually-hidden"
+        accept=".json,application/json"
+        aria-label="Import Chrome net-export log"
+        onChange={(event) => {
+          importFile('netlog', event.target.files?.[0])
+          event.target.value = ''
+        }}
+      />
 
       <Card>
         <SectionHeading
@@ -269,7 +366,7 @@ export function EvidenceView({
                 type="button"
                 className="button button-quiet button-sm"
                 onClick={() => {
-                  if (window.confirm('Delete all imported console and OneGate evidence from this workspace?')) {
+                  if (window.confirm('Delete all imported console, OneGate and Chrome net-export evidence from this workspace?')) {
                     void onClear()
                   }
                 }}
@@ -311,6 +408,21 @@ export function EvidenceView({
               </button>
             </div>
           </div>
+          <div className="evidence-import-card">
+            <Icon name="globe" size={20} />
+            <div>
+              <strong>Chrome net-export</strong>
+              <p>chrome://net-export JSON. DNS, connection, TLS, HTTP/2, QUIC and request events are decoded and searchable.</p>
+              <button
+                type="button"
+                className="button button-secondary button-sm"
+                onClick={() => netlogInputRef.current?.click()}
+                disabled={busy || workspaceStatus === 'locked'}
+              >
+                <Icon name="upload" size={14} /> {busy ? 'Working…' : 'Add net-export .json'}
+              </button>
+            </div>
+          </div>
         </div>
         {workspaceStatus === 'locked' ? (
           <p className="notice notice-warn compact-notice">
@@ -322,7 +434,7 @@ export function EvidenceView({
           <div className="evidence-file-list">
             {evidence.files.map((file) => (
               <div className="evidence-file" key={`${file.kind}-${file.name}-${file.importedAt}`}>
-                <Icon name={file.kind === 'console' ? 'terminal' : 'layers'} size={14} />
+                <Icon name={file.kind === 'console' ? 'terminal' : file.kind === 'netlog' ? 'globe' : 'layers'} size={14} />
                 <strong>{file.name}</strong>
                 <span>{formatBytes(file.bytes)} · {formatNumber(file.entries)} entries</span>
                 {file.truncated ? <Badge tone="warn">truncated</Badge> : null}
@@ -353,7 +465,7 @@ export function EvidenceView({
                   type="button"
                   className="button button-quiet button-sm"
                   onClick={() => {
-                    if (window.confirm('Save console/OneGate evidence as plaintext in this browser? Logs can contain credentials and personal data.')) {
+                    if (window.confirm('Save console, OneGate and Chrome net-export evidence as plaintext in this browser? Logs can contain credentials and personal data.')) {
                       void onSave(true)
                     }
                   }}
@@ -369,6 +481,60 @@ export function EvidenceView({
             <span className="muted small">IndexedDB is unavailable; evidence is memory-only.</span>
           ) : null}
         </div>
+      </Card>
+
+      <Card>
+        <SectionHeading
+          title="Raw log search"
+          subtitle="Search every line imported in this session, including OneGate lines outside request blocks and Chrome net-export metadata."
+          icon="search"
+        />
+        {rawLogs.length === 0 ? (
+          <p className="muted small">Import a console, OneGate or Chrome net-export log to search its raw text.</p>
+        ) : (
+          <>
+            <label className="search-field">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                value={rawQuery}
+                onChange={(event) => setRawQuery(event.target.value)}
+                placeholder="Search raw console, OneGate and net-export lines…"
+                aria-label="Search raw imported logs"
+              />
+            </label>
+            <p className="muted small">
+              {rawQuery
+                ? `${formatNumber(rawMatches.length)} match${rawMatches.length === 1 ? '' : 'es'}${rawMatches.length >= 200 ? ' (first 200 shown)' : ''}`
+                : `${formatNumber(rawLogs.length)} raw file${rawLogs.length === 1 ? '' : 's'} available in this session`}
+            </p>
+            {rawQuery && rawMatches.length === 0 ? (
+              <p className="muted">No raw lines match that search.</p>
+            ) : null}
+            {rawMatches.length > 0 ? (
+              <div className="table-scroll table-tall">
+                <table className="data-table">
+                  <thead>
+                    <tr><th>File</th><th>Kind</th><th>Line</th><th>Text</th></tr>
+                  </thead>
+                  <tbody>
+                    {rawMatches.map((match, index) => (
+                      <tr key={`${match.name}-${match.line}-${index}`}>
+                        <td className="mono small">{match.name}</td>
+                        <td><Badge tone="neutral">{match.kind}</Badge></td>
+                        <td className="mono small">{match.line}</td>
+                        <td className="evidence-event"><span>{match.text}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+            <p className="muted small">
+              Raw search is available for files imported in this session. Saved workspace evidence keeps parsed events only.
+            </p>
+          </>
+        )}
       </Card>
 
       {!evidence ? (
@@ -450,8 +616,10 @@ export function EvidenceView({
               </label>
               <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as SourceFilter)} aria-label="Evidence source filter">
                 <option value="all">All sources</option>
+                <option value="har">HAR</option>
                 <option value="console">Browser console</option>
                 <option value="onegate">OneGate</option>
+                <option value="netlog">Chrome net-export</option>
               </select>
               <select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value as LevelFilter)} aria-label="Evidence level filter">
                 <option value="all">All levels</option>
@@ -460,6 +628,7 @@ export function EvidenceView({
                 <option value="info">Console info</option>
                 <option value="log">Console log</option>
                 <option value="gateway-error">Gateway HTTP errors</option>
+                <option value="network-error">HAR / net-export errors</option>
               </select>
               <span className="muted small">{formatNumber(filtered.length)} of {formatNumber(rows.length)} events</span>
             </div>
@@ -475,7 +644,7 @@ export function EvidenceView({
                     {filtered.slice(0, 500).map((row) => (
                       <tr key={`${row.source}-${row.id}`}>
                         <td className="mono small evidence-time">{row.timestampLabel ?? formatTime(row.timestampMs)}</td>
-                        <td><Badge tone={row.source === 'console' ? 'neutral' : 'accent'}>{row.source === 'console' ? 'console' : 'OneGate'}</Badge></td>
+                        <td><Badge tone={row.source === 'onegate' ? 'accent' : row.source === 'har' ? 'good' : 'neutral'}>{row.source === 'console' ? 'console' : row.source === 'onegate' ? 'OneGate' : row.source === 'har' ? 'HAR' : 'net-export'}</Badge></td>
                         <td><Badge tone={row.levelTone}>{row.level}</Badge></td>
                         <td className="evidence-event">
                           <strong>{revealSensitive ? row.title : redactText(row.title, DEFAULT_REDACTION_OPTIONS)}</strong>

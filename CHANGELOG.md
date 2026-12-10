@@ -3,6 +3,34 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.8] - 2026-12-10
+
+### Added
+
+- **Log-only workspace**: start from the landing page without a HAR, import
+  console, OneGate or Chrome net-export logs, and use the Evidence view. A HAR
+  can be added later without losing the imported logs.
+- **Chrome net-export support**: `chrome://net-export` JSON is parsed into
+  searchable events with event type, phase, source and timestamp decoding.
+- **Combined timeline**: HAR request rows, console, OneGate and net-export events
+  now share one source-filterable timeline. HAR/net-export errors have their own
+  filter.
+- **Raw log search**: search every line imported this session, including OneGate
+  lines outside request blocks and net-export metadata.
+- **Sensitive-data review before AI send**: after password replacement, raw
+  payloads are checked for tokens, cookies, authorization headers, session IDs,
+  emails, cards and other redactable values. Choose redact, send anyway, or
+  cancel. Password fields are preserved when other values are redacted.
+- `VITE_EVIDENCE_MAX_ONEGATE_ENTRIES` in `.env.example` for the build-time
+  OneGate block limit. Rebuild the static image after changing it.
+
+### Changed
+
+- Cookie headers and `session`/`sid`/`cookie` key-value pairs are now redacted by
+  the summary redaction engine.
+- Log-only mode shows the Evidence tab only; opening a HAR restores the full
+  analysis navigation.
+
 ## [1.2.7] - 2026-12-09
 
 ### Added

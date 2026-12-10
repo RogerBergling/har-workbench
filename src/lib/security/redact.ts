@@ -54,11 +54,15 @@ const SECRET_PATTERNS: Array<{ regex: RegExp; replacement: string }> = [
     replacement: '$1[redacted]@',
   },
   {
+    regex: /\b((?:set-)?cookie\s*:\s*)[^\r\n]+/gi,
+    replacement: '$1[redacted]',
+  },
+  {
     regex: /([?&](?:access_?token|refresh_?token|id_?token|api_?key|token|password|secret|signature|sig|code)=)[^&\s"'<>]+/gi,
     replacement: '$1[redacted]',
   },
   {
-    regex: /(["']?(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|authorization|jwt)["']?\s*[:=]\s*["']?)[^"',}\s&]+/gi,
+    regex: /(["']?(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|authorization|jwt|session|session[_-]?id|sid|cookie)["']?\s*[:=]\s*["']?)[^"',}\s&]+/gi,
     replacement: '$1[redacted]',
   },
 ]

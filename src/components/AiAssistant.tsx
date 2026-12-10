@@ -13,6 +13,7 @@ import {
 } from '../lib/ai/client'
 import type { AiAnswer, AiCase, AiModel, AiStatus } from '../lib/ai/types'
 import { findPasswords, replacePasswords, type PasswordFinding } from '../lib/ai/passwords'
+import { findSensitiveValues, redactSensitiveValues, type SensitiveFinding } from '../lib/ai/sensitive'
 import { downloadText, reportBaseName } from '../lib/export'
 import { formatNumber } from '../lib/format'
 import { Badge, Card, SectionHeading } from './ui'
@@ -61,6 +62,7 @@ export function AiAssistant({
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [passwordPrompt, setPasswordPrompt] = useState<PasswordFinding[] | null>(null)
+  const [sensitivePrompt, setSensitivePrompt] = useState<SensitiveFinding[] | null>(null)
   const [pendingRequest, setPendingRequest] = useState<PendingAiRequest | null>(null)
   const [passwordNote, setPasswordNote] = useState<string | null>(null)
 
@@ -114,7 +116,10 @@ export function AiAssistant({
     () => buildAiCase(document, evidence, insights, analysis, rawConsent, focusRequests),
     [document, evidence, insights, analysis, rawConsent, focusRequests],
   )
-  const evidenceCount = (evidence?.console.length ?? 0) + (evidence?.onegate.length ?? 0)
+  const evidenceCount =
+    (evidence?.console.length ?? 0) +
+    (evidence?.onegate.length ?? 0) +
+    (evidence?.netlog?.length ?? 0)
   const securityDetections =
     analysis.security.secrets.severityCounts.critical +
     analysis.security.secrets.severityCounts.warning
@@ -124,6 +129,7 @@ export function AiAssistant({
       "Review the security findings in the captured report and confirm or challenge them. Start with the app's counts.",
     )
     setPasswordPrompt(null)
+    setSensitivePrompt(null)
     setPendingRequest(null)
   }
   const canSend =
@@ -133,7 +139,8 @@ export function AiAssistant({
     Boolean(model) &&
     sendConsent &&
     !busy &&
-    !passwordPrompt
+    !passwordPrompt &&
+    !sensitivePrompt
 
   if (statusFailed) return null
   if (!status) return null
@@ -182,6 +189,7 @@ export function AiAssistant({
         setSendConsent(false)
         setRawConsent(false)
         setPasswordPrompt(null)
+        setSensitivePrompt(null)
         setPendingRequest(null)
         setPasswordNote(null)
         setAskingSince(null)
@@ -223,6 +231,15 @@ export function AiAssistant({
     const findings = findPasswords(caseData)
     if (findings.length > 0) {
       setPasswordPrompt(findings)
+      setSensitivePrompt(null)
+      setPendingRequest({ caseData, question, model, rawEvidence: rawConsent })
+      setPasswordNote(null)
+      return
+    }
+    const sensitive = findSensitiveValues(caseData)
+    if (sensitive.length > 0) {
+      setSensitivePrompt(sensitive)
+      setPasswordPrompt(null)
       setPendingRequest({ caseData, question, model, rawEvidence: rawConsent })
       setPasswordNote(null)
       return
@@ -240,11 +257,46 @@ export function AiAssistant({
     setPasswordPrompt(null)
     const next = { ...pendingRequest, caseData: replaced.value }
     setPendingRequest(null)
+    const sensitive = findSensitiveValues(next.caseData)
+    if (sensitive.length > 0) {
+      setSensitivePrompt(sensitive)
+      setPendingRequest(next)
+      return
+    }
     sendRequest(next)
   }
 
   const cancelPasswordReview = (): void => {
     setPasswordPrompt(null)
+    setSensitivePrompt(null)
+    setPendingRequest(null)
+    setPasswordNote(null)
+  }
+
+  const redactSensitiveAndSend = (): void => {
+    if (!pendingRequest) return
+    const redacted = redactSensitiveValues(pendingRequest.caseData)
+    setPasswordNote((current) =>
+      current
+        ? `${current} ${redacted.count} additional sensitive value${redacted.count === 1 ? '' : 's'} redacted.`
+        : `${redacted.count} sensitive value${redacted.count === 1 ? '' : 's'} redacted from the AI payload.`,
+    )
+    setSensitivePrompt(null)
+    const next = { ...pendingRequest, caseData: redacted.value }
+    setPendingRequest(null)
+    sendRequest(next)
+  }
+
+  const sendSensitiveAnyway = (): void => {
+    if (!pendingRequest) return
+    setSensitivePrompt(null)
+    const next = pendingRequest
+    setPendingRequest(null)
+    sendRequest(next)
+  }
+
+  const cancelSensitiveReview = (): void => {
+    setSensitivePrompt(null)
     setPendingRequest(null)
     setPasswordNote(null)
   }
@@ -375,6 +427,7 @@ export function AiAssistant({
               <select value={model} onChange={(event) => {
                 setModel(event.target.value)
                 setPasswordPrompt(null)
+                setSensitivePrompt(null)
                 setPendingRequest(null)
               }}>
                 {models.length === 0 ? <option value="">Loading models…</option> : null}
@@ -413,7 +466,7 @@ export function AiAssistant({
             <span>{formatNumber(evidenceCount)} imported evidence events</span>
             <span>{formatNumber(insights.length)} deterministic insights</span>
             <span>{formatNumber(securityDetections)} security detections in report</span>
-            <span>{formatNumber(caseData.console.length + caseData.onegate.length)} events in this request</span>
+            <span>{formatNumber(caseData.console.length + caseData.onegate.length + caseData.netlog.length)} events in this request</span>
             {caseData.requests.length > 0 ? (
               <span>{formatNumber(caseData.requests.length)} focused request{caseData.requests.length === 1 ? '' : 's'}</span>
             ) : null}
@@ -426,6 +479,7 @@ export function AiAssistant({
               onChange={(event) => {
                 setSendConsent(event.target.checked)
                 setPasswordPrompt(null)
+                setSensitivePrompt(null)
                 setPendingRequest(null)
               }}
             />
@@ -446,6 +500,7 @@ export function AiAssistant({
               onChange={(event) => {
                 setRawConsent(event.target.checked)
                 setPasswordPrompt(null)
+                setSensitivePrompt(null)
                 setPendingRequest(null)
               }}
             />
@@ -482,6 +537,34 @@ export function AiAssistant({
                   <Icon name="lock" size={14} /> Replace passwords and send
                 </button>
                 <button type="button" className="button button-quiet button-sm" onClick={cancelPasswordReview} disabled={busy}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {sensitivePrompt ? (
+            <div className="ai-password-warning" role="alert">
+              <strong>
+                {sensitivePrompt.length} sensitive value{sensitivePrompt.length === 1 ? '' : 's'} found in the raw payload
+              </strong>
+              <p>
+                Tokens, cookies, authorization headers or other personal data were detected outside the
+                password review. Redact them before sending?
+              </p>
+              <ul>
+                {[...new Set(sensitivePrompt.map((finding) => finding.path))]
+                  .slice(0, 6)
+                  .map((location) => <li key={location}><code>{location}</code></li>)}
+              </ul>
+              <div className="inline-actions">
+                <button type="button" className="button button-primary button-sm" onClick={redactSensitiveAndSend} disabled={busy}>
+                  <Icon name="shield" size={14} /> Redact sensitive values and send
+                </button>
+                <button type="button" className="button button-quiet button-sm" onClick={sendSensitiveAnyway} disabled={busy}>
+                  Send anyway
+                </button>
+                <button type="button" className="button button-quiet button-sm" onClick={cancelSensitiveReview} disabled={busy}>
                   Cancel
                 </button>
               </div>

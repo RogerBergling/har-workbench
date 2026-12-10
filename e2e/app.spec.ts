@@ -118,6 +118,25 @@ test.describe('HAR Workbench', () => {
     await a11y(page, 'evidence')
   })
 
+  test('analyzes logs without a HAR and searches net-export raw lines', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Analyze console, OneGate or Chrome net-export/ }).click()
+    await expect(page.getByRole('heading', { name: 'Evidence', exact: true })).toBeVisible()
+
+    await page.locator('input[aria-label="Import browser console log"]').setInputFiles('src/test/evidence/console.log')
+    await expect(page.getByText('console.log', { exact: true })).toBeVisible()
+    await page.locator('input[aria-label="Import OneGate debug log"]').setInputFiles('src/test/evidence/onegate.log')
+    await expect(page.getByText('onegate.log', { exact: true })).toBeVisible()
+    await page.getByLabel('Search raw imported logs').fill('Trying to get next request')
+    await expect(page.getByText(/Trying to get next request/)).toBeVisible()
+
+    await page.locator('input[aria-label="Import Chrome net-export log"]').setInputFiles('e2e/fixtures/netlog.json')
+    await expect(page.getByText('netlog.json', { exact: true })).toBeVisible()
+    await page.getByLabel('Evidence source filter').selectOption('netlog')
+    await expect(page.getByText('URL_REQUEST').first()).toBeVisible()
+    await a11y(page, 'logs-only evidence')
+  })
+
   test('requires explicit AI consent and local login before asking', async ({ page }) => {
     await page.route('**/api/ai/status', (route) => route.fulfill({
       status: 200,
@@ -211,6 +230,8 @@ test.describe('HAR Workbench', () => {
     await expect(page.getByText(/2 password values found/)).toBeVisible()
     expect(captured.payload).toBeNull()
     await page.getByRole('button', { name: 'Replace passwords and send', exact: true }).click()
+    await expect(page.getByText(/sensitive values? found in the raw payload/)).toBeVisible()
+    await page.getByRole('button', { name: 'Redact sensitive values and send', exact: true }).click()
     await expect(page.getByText('OpenCode is working…')).toBeVisible()
     await expect(page.getByText('The OneGate autostart explicitly requested blis.')).toBeVisible()
     await expect(page.getByText(/2 password values replaced/)).toBeVisible()
@@ -231,8 +252,8 @@ test.describe('HAR Workbench', () => {
     const sentText = JSON.stringify(sentPayload)
     expect(sentText).not.toContain('hunter2')
     expect(sentText).toContain('password=password')
-    expect(sentText).toContain('token=keep-token')
-    expect(sentText).toContain('session=SID=keep-session')
+    expect(sentText).not.toContain('token=keep-token')
+    expect(sentText).not.toContain('session=SID=keep-session')
     expect(sentPayload?.case?.console?.[0]?.message).toContain('password=password')
     expect(sentPayload?.case?.console?.[0]?.raw).toContain('password=password')
     expect(sentPayload?.case?.report?.security?.secrets?.total).toBeGreaterThan(0)
