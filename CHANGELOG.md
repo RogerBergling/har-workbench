@@ -3,6 +3,26 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.9] - 2026-12-10
+
+### Added
+
+- **Configurable timeline and raw-search paging**: choose 10, 25, 50, 100, 250,
+  500, 1,000, 2,500 or 5,000 rows per page. The choice is remembered in local
+  storage.
+- **Previous/Next paging with a page index** for both the Combined timeline and
+  Raw log search, replacing the hard “first 500 events” display limit.
+- **HTTP method filter** for the Combined timeline: All, GET, POST, PUT, PATCH,
+  DELETE, OPTIONS and HEAD. The timeline search also matches the method.
+- Raw log search now pages through up to 20,000 matches instead of stopping at
+  200.
+
+### Changed
+
+- Timeline and raw-search result counts show the visible range, total matches and
+  current page.
+- Documentation explains the paging controls and method filter.
+
 ## [1.2.8] - 2026-12-10
 
 ### Added

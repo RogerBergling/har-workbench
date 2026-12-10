@@ -17,6 +17,20 @@ import { AiAssistant } from './AiAssistant'
 
 type SourceFilter = 'all' | 'console' | 'onegate' | 'netlog' | 'har'
 type LevelFilter = 'all' | ConsoleLevel | 'gateway-error' | 'network-error'
+type MethodFilter = 'all' | 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD'
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000]
+const PAGE_SIZE_KEY = 'har-workbench.evidence-page-size'
+
+function initialPageSize(): number {
+  try {
+    const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY))
+    if (PAGE_SIZE_OPTIONS.includes(stored)) return stored
+  } catch {
+    // localStorage can be unavailable; use the default.
+  }
+  return 100
+}
 
 interface TimelineRow {
   id: string
@@ -32,6 +46,7 @@ interface TimelineRow {
   entryId: number | null
   confidence: string | null
   status: number | null
+  method: string | null
 }
 
 function severityTone(severity: EvidenceInsightSeverity): 'bad' | 'warn' | 'info' {
@@ -71,6 +86,11 @@ function matchesLevel(row: TimelineRow, filter: LevelFilter): boolean {
   return row.source === 'console' && row.level === filter
 }
 
+function matchesMethod(row: TimelineRow, filter: MethodFilter): boolean {
+  if (filter === 'all') return true
+  return row.method?.toUpperCase() === filter
+}
+
 function buildRows(
   document: HarDocument,
   evidence: EvidenceBundle,
@@ -107,6 +127,7 @@ function buildRows(
       entryId: entry.id,
       confidence: 'HAR',
       status: entry.status,
+      method: entry.method,
     })
   }
 
@@ -128,6 +149,7 @@ function buildRows(
       entryId: link?.entryId ?? null,
       confidence: link?.confidence ?? null,
       status: null,
+      method: null,
     })
   }
 
@@ -164,6 +186,7 @@ function buildRows(
       entryId: link?.entryId ?? null,
       confidence: link?.confidence ?? null,
       status: entry.responseStatus,
+      method: entry.method,
     })
   }
 
@@ -191,6 +214,7 @@ function buildRows(
       entryId: null,
       confidence: null,
       status: null,
+      method: null,
     })
   }
 
@@ -240,8 +264,12 @@ export function EvidenceView({
   const netlogInputRef = useRef<HTMLInputElement>(null)
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
+  const [methodFilter, setMethodFilter] = useState<MethodFilter>('all')
   const [query, setQuery] = useState('')
   const [rawQuery, setRawQuery] = useState('')
+  const [pageSize, setPageSize] = useState(initialPageSize)
+  const [timelinePage, setTimelinePage] = useState(0)
+  const [rawPage, setRawPage] = useState(0)
 
   const rows = useMemo(
     () => (evidence ? buildRows(document, evidence, correlation) : []),
@@ -251,6 +279,7 @@ export function EvidenceView({
     (row) =>
       (sourceFilter === 'all' || row.source === sourceFilter) &&
       matchesLevel(row, levelFilter) &&
+      matchesMethod(row, methodFilter) &&
       rowMatches(row, query),
   )
   const rawMatches = useMemo(() => {
@@ -269,12 +298,32 @@ export function EvidenceView({
             line: index + 1,
             text: short(line, 300),
           })
-          if (matches.length >= 200) return matches
+          if (matches.length >= 20_000) return matches
         }
       }
     }
     return matches
   }, [rawLogs, rawQuery])
+
+  const timelinePageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safeTimelinePage = Math.min(timelinePage, timelinePageCount - 1)
+  const timelineStart = safeTimelinePage * pageSize
+  const timelineRows = filtered.slice(timelineStart, timelineStart + pageSize)
+  const rawPageCount = Math.max(1, Math.ceil(rawMatches.length / pageSize))
+  const safeRawPage = Math.min(rawPage, rawPageCount - 1)
+  const rawStart = safeRawPage * pageSize
+  const rawRows = rawMatches.slice(rawStart, rawStart + pageSize)
+
+  const changePageSize = (value: number): void => {
+    setPageSize(value)
+    setTimelinePage(0)
+    setRawPage(0)
+    try {
+      window.localStorage.setItem(PAGE_SIZE_KEY, String(value))
+    } catch {
+      // localStorage can be unavailable; the in-memory value still applies.
+    }
+  }
   const consoleErrors = evidence?.console.filter((entry) => entry.level === 'error').length ?? 0
   const consoleWarnings = evidence?.console.filter((entry) => entry.level === 'warning').length ?? 0
   const gatewayErrors =
@@ -498,16 +547,33 @@ export function EvidenceView({
               <input
                 type="search"
                 value={rawQuery}
-                onChange={(event) => setRawQuery(event.target.value)}
+                onChange={(event) => {
+                  setRawQuery(event.target.value)
+                  setRawPage(0)
+                }}
                 placeholder="Search raw console, OneGate and net-export lines…"
                 aria-label="Search raw imported logs"
               />
             </label>
-            <p className="muted small">
-              {rawQuery
-                ? `${formatNumber(rawMatches.length)} match${rawMatches.length === 1 ? '' : 'es'}${rawMatches.length >= 200 ? ' (first 200 shown)' : ''}`
-                : `${formatNumber(rawLogs.length)} raw file${rawLogs.length === 1 ? '' : 's'} available in this session`}
-            </p>
+            <div className="inline-actions">
+              <label className="muted small">
+                Rows per page{' '}
+                <select
+                  value={pageSize}
+                  onChange={(event) => changePageSize(Number(event.target.value))}
+                  aria-label="Raw search rows per page"
+                >
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option value={size} key={size}>{size}</option>
+                  ))}
+                </select>
+              </label>
+              <span className="muted small">
+                {rawQuery
+                  ? `${formatNumber(rawMatches.length)} match${rawMatches.length === 1 ? '' : 'es'}${rawMatches.length >= 20_000 ? ' (first 20 000 shown)' : ''}`
+                  : `${formatNumber(rawLogs.length)} raw file${rawLogs.length === 1 ? '' : 's'} available in this session`}
+              </span>
+            </div>
             {rawQuery && rawMatches.length === 0 ? (
               <p className="muted">No raw lines match that search.</p>
             ) : null}
@@ -518,7 +584,7 @@ export function EvidenceView({
                     <tr><th>File</th><th>Kind</th><th>Line</th><th>Text</th></tr>
                   </thead>
                   <tbody>
-                    {rawMatches.map((match, index) => (
+                    {rawRows.map((match, index) => (
                       <tr key={`${match.name}-${match.line}-${index}`}>
                         <td className="mono small">{match.name}</td>
                         <td><Badge tone="neutral">{match.kind}</Badge></td>
@@ -528,6 +594,30 @@ export function EvidenceView({
                     ))}
                   </tbody>
                 </table>
+              </div>
+            ) : null}
+            {rawMatches.length > 0 ? (
+              <div className="inline-actions evidence-pagination">
+                <button
+                  type="button"
+                  className="button button-quiet button-sm"
+                  onClick={() => setRawPage(Math.max(0, safeRawPage - 1))}
+                  disabled={safeRawPage === 0}
+                >
+                  Previous
+                </button>
+                <span className="muted small">
+                  {formatNumber(rawStart + 1)}–{formatNumber(Math.min(rawStart + pageSize, rawMatches.length))} of {formatNumber(rawMatches.length)}
+                  {' · '}page {safeRawPage + 1} of {rawPageCount}
+                </span>
+                <button
+                  type="button"
+                  className="button button-quiet button-sm"
+                  onClick={() => setRawPage(Math.min(rawPageCount - 1, safeRawPage + 1))}
+                  disabled={safeRawPage >= rawPageCount - 1}
+                >
+                  Next
+                </button>
               </div>
             ) : null}
             <p className="muted small">
@@ -608,20 +698,60 @@ export function EvidenceView({
 
       {evidence ? (
         <Card>
-          <SectionHeading title="Combined timeline" subtitle="Console messages and gateway request blocks ordered by timestamp. Missing timestamps are kept in file order." icon="list" />
+          <SectionHeading title="Combined timeline" subtitle="HAR requests, console, OneGate and Chrome net-export events ordered by timestamp. Missing timestamps are kept in file order." icon="list" />
             <div className="evidence-filters">
               <label className="search-field">
                 <Icon name="search" size={16} />
-                <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search message, host, URI, status or raw text…" aria-label="Search evidence" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value)
+                    setTimelinePage(0)
+                  }}
+                  placeholder="Search method, message, host, URI, status or raw text…"
+                  aria-label="Search evidence"
+                />
               </label>
-              <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as SourceFilter)} aria-label="Evidence source filter">
+              <select
+                value={sourceFilter}
+                onChange={(event) => {
+                  setSourceFilter(event.target.value as SourceFilter)
+                  setTimelinePage(0)
+                }}
+                aria-label="Evidence source filter"
+              >
                 <option value="all">All sources</option>
                 <option value="har">HAR</option>
                 <option value="console">Browser console</option>
                 <option value="onegate">OneGate</option>
                 <option value="netlog">Chrome net-export</option>
               </select>
-              <select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value as LevelFilter)} aria-label="Evidence level filter">
+              <select
+                value={methodFilter}
+                onChange={(event) => {
+                  setMethodFilter(event.target.value as MethodFilter)
+                  setTimelinePage(0)
+                }}
+                aria-label="HTTP method filter"
+              >
+                <option value="all">All methods</option>
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+                <option value="OPTIONS">OPTIONS</option>
+                <option value="HEAD">HEAD</option>
+              </select>
+              <select
+                value={levelFilter}
+                onChange={(event) => {
+                  setLevelFilter(event.target.value as LevelFilter)
+                  setTimelinePage(0)
+                }}
+                aria-label="Evidence level filter"
+              >
                 <option value="all">All levels</option>
                 <option value="error">Console errors</option>
                 <option value="warning">Console warnings</option>
@@ -630,6 +760,18 @@ export function EvidenceView({
                 <option value="gateway-error">Gateway HTTP errors</option>
                 <option value="network-error">HAR / net-export errors</option>
               </select>
+              <label className="muted small">
+                Rows per page{' '}
+                <select
+                  value={pageSize}
+                  onChange={(event) => changePageSize(Number(event.target.value))}
+                  aria-label="Timeline rows per page"
+                >
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option value={size} key={size}>{size}</option>
+                  ))}
+                </select>
+              </label>
               <span className="muted small">{formatNumber(filtered.length)} of {formatNumber(rows.length)} events</span>
             </div>
             {filtered.length === 0 ? (
@@ -641,7 +783,7 @@ export function EvidenceView({
                     <tr><th>Time</th><th>Source</th><th>Level</th><th>Event</th><th>Request</th></tr>
                   </thead>
                   <tbody>
-                    {filtered.slice(0, 500).map((row) => (
+                    {timelineRows.map((row) => (
                       <tr key={`${row.source}-${row.id}`}>
                         <td className="mono small evidence-time">{row.timestampLabel ?? formatTime(row.timestampMs)}</td>
                         <td><Badge tone={row.source === 'onegate' ? 'accent' : row.source === 'har' ? 'good' : 'neutral'}>{row.source === 'console' ? 'console' : row.source === 'onegate' ? 'OneGate' : row.source === 'har' ? 'HAR' : 'net-export'}</Badge></td>
@@ -672,7 +814,30 @@ export function EvidenceView({
                 </table>
               </div>
             )}
-            {filtered.length > 500 ? <p className="muted small">Showing the first 500 matching events. Narrow the search to inspect more.</p> : null}
+            {filtered.length > 0 ? (
+              <div className="inline-actions evidence-pagination">
+                <button
+                  type="button"
+                  className="button button-quiet button-sm"
+                  onClick={() => setTimelinePage(Math.max(0, safeTimelinePage - 1))}
+                  disabled={safeTimelinePage === 0}
+                >
+                  Previous
+                </button>
+                <span className="muted small">
+                  {formatNumber(timelineStart + 1)}–{formatNumber(Math.min(timelineStart + pageSize, filtered.length))} of {formatNumber(filtered.length)}
+                  {' · '}page {safeTimelinePage + 1} of {timelinePageCount}
+                </span>
+                <button
+                  type="button"
+                  className="button button-quiet button-sm"
+                  onClick={() => setTimelinePage(Math.min(timelinePageCount - 1, safeTimelinePage + 1))}
+                  disabled={safeTimelinePage >= timelinePageCount - 1}
+                >
+                  Next
+                </button>
+              </div>
+            ) : null}
           </Card>
         ) : null}
     </div>

@@ -1,5 +1,21 @@
 # Upgrading
 
+## To 1.2.9
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. In Evidence, use **Rows per page** to choose 10–5,000 rows. The setting is
+   remembered in the browser.
+3. Use **Previous/Next** and the page index to move through the Combined
+   timeline and Raw log search.
+4. Use the **HTTP method filter** to show GET, POST, PUT, PATCH, DELETE, OPTIONS
+   or HEAD requests.
+5. No configuration change is required.
+
 ## To 1.2.8
 
 1. Pull/recreate both images:

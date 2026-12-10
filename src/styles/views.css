@@ -2143,6 +2143,11 @@
   flex: 1 1 260px;
 }
 
+.evidence-pagination {
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+
 .evidence-table {
   min-width: 980px;
 }

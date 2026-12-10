@@ -96,10 +96,15 @@ timeline events. This is the main noise reduction. They remain searchable in
 ## Combined timeline and raw search
 
 - The Combined timeline includes HAR requests, console, OneGate and net-export
-  events, with source and error filters.
-- Selecting a HAR row opens the request drawer.
+  events, with source, method and error filters.
+- Use **Rows per page** to choose 10–5,000 rows. The choice is remembered in
+  local storage.
+- **Previous/Next** and the page index move through all matching events; the old
+  500-row display cap is gone.
 - Raw log search searches every imported line for the current session, including
-  OneGate lines outside request blocks and net-export metadata.
+  OneGate lines outside request blocks and net-export metadata. It pages through
+  up to 20,000 matches.
+- Selecting a HAR row opens the request drawer.
 - Saved workspace evidence keeps parsed events only; raw search is session-only.
 
 ## Timestamps and correlation

@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.8** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.2.9** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -189,9 +189,11 @@ HAR Workbench is opinionated:
   net-export JSON and HAR. OneGate lines are grouped into request blocks; debug
   noise is counted, kept for raw search and not shown as a timeline event.
 - **Combined timeline**: HAR requests, console, OneGate and net-export events in
-  one source-filterable view, with HAR/net-export error filters.
+  one source-filterable view, with method and HAR/net-export error filters.
+- **Paged results**: choose 10–5,000 rows per page, jump with Previous/Next and
+  see the visible range, total and page index. The setting is remembered.
 - **Raw log search**: search every imported line this session, including ignored
-  OneGate lines and net-export metadata.
+  OneGate lines and net-export metadata, with paging through up to 20,000 matches.
 - **Cross-source correlation**: match console messages and gateway requests by
   host, path, method, URL and time, with `exact`, `likely` or `approximate`
   confidence. Missing timestamps remain order/text-based rather than invented.
