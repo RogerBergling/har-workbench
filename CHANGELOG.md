@@ -3,6 +3,23 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.11] - 2026-12-10
+
+### Added
+
+- **Numbered page navigation**: First, Previous, page numbers, Next and Last for
+  both the Combined timeline and Raw log search.
+- **20, 30 and 50 row page sizes** alongside the existing 10–5,000 choices. The
+  default is now 50 rows.
+- **Time-range filter** for the Combined timeline: From/To date-time fields,
+  Clear time, and a note that rows without timestamps are hidden while a range
+  is active.
+
+### Changed
+
+- Timeline and raw-search pagination shows the visible range and numbered pages.
+- Time, source, method, level and search changes reset the timeline to page 1.
+
 ## [1.2.10] - 2026-12-10
 
 ### Added

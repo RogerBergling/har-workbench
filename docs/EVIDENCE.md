@@ -100,10 +100,12 @@ timeline events. This is the main noise reduction. They remain searchable in
 - Click a source badge on a row to isolate that source; click another source chip
   or badge to add it. For example, HAR + OneGate only. **All** restores every
   source.
-- Use **Rows per page** to choose 10–5,000 rows. The choice is remembered in
-  local storage.
-- **Previous/Next** and the page index move through all matching events; the old
-  500-row display cap is gone.
+- Use **Rows per page** to choose 10–5,000 rows (including 20, 30 and 50). The
+  choice is remembered in local storage.
+- **First/Previous/Next/Last** and numbered page buttons move through all
+  matching events; the old 500-row display cap is gone.
+- **From** and **To** restrict the timeline to a time range. **Clear time**
+  removes it; rows without timestamps are hidden while a range is active.
 - Raw log search searches every imported line for the current session, including
   OneGate lines outside request blocks and net-export metadata. It pages through
   up to 20,000 matches.

@@ -31,7 +31,7 @@ function sourceLabel(source: SourceName): string {
 type LevelFilter = 'all' | ConsoleLevel | 'gateway-error' | 'network-error'
 type MethodFilter = 'all' | 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD'
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000]
+const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100, 250, 500, 1_000, 2_500, 5_000]
 const PAGE_SIZE_KEY = 'har-workbench.evidence-page-size'
 
 function initialPageSize(): number {
@@ -41,7 +41,93 @@ function initialPageSize(): number {
   } catch {
     // localStorage can be unavailable; use the default.
   }
-  return 100
+  return 50
+}
+
+function pageItems(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1)
+  const candidates = new Set<number>([
+    1,
+    total,
+    current,
+    current - 1,
+    current + 1,
+    current - 2,
+    current + 2,
+  ])
+  const pages = [...candidates].filter((page) => page >= 1 && page <= total).sort((a, b) => a - b)
+  const items: Array<number | 'ellipsis'> = []
+  let previous = 0
+  for (const page of pages) {
+    if (page - previous > 1) items.push('ellipsis')
+    items.push(page)
+    previous = page
+  }
+  return items
+}
+
+function Pagination({
+  page,
+  pageCount,
+  onChange,
+  label,
+}: {
+  page: number
+  pageCount: number
+  onChange: (page: number) => void
+  label: string
+}): React.ReactElement {
+  return (
+    <div className="inline-actions evidence-pagination" role="navigation" aria-label={label}>
+      <button
+        type="button"
+        className="button button-quiet button-sm"
+        onClick={() => onChange(0)}
+        disabled={page === 0}
+      >
+        First
+      </button>
+      <button
+        type="button"
+        className="button button-quiet button-sm"
+        onClick={() => onChange(Math.max(0, page - 1))}
+        disabled={page === 0}
+      >
+        Previous
+      </button>
+      {pageItems(page + 1, pageCount).map((item, index) =>
+        item === 'ellipsis' ? (
+          <span className="muted small" key={`ellipsis-${index}`}>…</span>
+        ) : (
+          <button
+            type="button"
+            className={`button button-sm ${item === page + 1 ? 'button-primary' : 'button-quiet'}`}
+            key={item}
+            onClick={() => onChange(item - 1)}
+            aria-current={item === page + 1 ? 'page' : undefined}
+          >
+            {item}
+          </button>
+        ),
+      )}
+      <button
+        type="button"
+        className="button button-quiet button-sm"
+        onClick={() => onChange(Math.min(pageCount - 1, page + 1))}
+        disabled={page >= pageCount - 1}
+      >
+        Next
+      </button>
+      <button
+        type="button"
+        className="button button-quiet button-sm"
+        onClick={() => onChange(pageCount - 1)}
+        disabled={page >= pageCount - 1}
+      >
+        Last
+      </button>
+    </div>
+  )
 }
 
 interface TimelineRow {
@@ -101,6 +187,20 @@ function matchesLevel(row: TimelineRow, filter: LevelFilter): boolean {
 function matchesMethod(row: TimelineRow, filter: MethodFilter): boolean {
   if (filter === 'all') return true
   return row.method?.toUpperCase() === filter
+}
+
+function parseTimeBound(value: string): number | null {
+  if (!value) return null
+  const parsed = new Date(value).getTime()
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function matchesTimeRange(row: TimelineRow, from: number | null, to: number | null): boolean {
+  if (from === null && to === null) return true
+  if (row.timestampMs === null) return false
+  if (from !== null && row.timestampMs < from) return false
+  if (to !== null && row.timestampMs > to) return false
+  return true
 }
 
 function buildRows(
@@ -278,6 +378,8 @@ export function EvidenceView({
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
   const [methodFilter, setMethodFilter] = useState<MethodFilter>('all')
   const [query, setQuery] = useState('')
+  const [timeFrom, setTimeFrom] = useState('')
+  const [timeTo, setTimeTo] = useState('')
   const [rawQuery, setRawQuery] = useState('')
   const [pageSize, setPageSize] = useState(initialPageSize)
   const [timelinePage, setTimelinePage] = useState(0)
@@ -292,6 +394,7 @@ export function EvidenceView({
       selectedSources.includes(row.source) &&
       matchesLevel(row, levelFilter) &&
       matchesMethod(row, methodFilter) &&
+      matchesTimeRange(row, parseTimeBound(timeFrom), parseTimeBound(timeTo)) &&
       rowMatches(row, query),
   )
   const rawMatches = useMemo(() => {
@@ -626,28 +729,17 @@ export function EvidenceView({
               </div>
             ) : null}
             {rawMatches.length > 0 ? (
-              <div className="inline-actions evidence-pagination">
-                <button
-                  type="button"
-                  className="button button-quiet button-sm"
-                  onClick={() => setRawPage(Math.max(0, safeRawPage - 1))}
-                  disabled={safeRawPage === 0}
-                >
-                  Previous
-                </button>
-                <span className="muted small">
-                  {formatNumber(rawStart + 1)}–{formatNumber(Math.min(rawStart + pageSize, rawMatches.length))} of {formatNumber(rawMatches.length)}
-                  {' · '}page {safeRawPage + 1} of {rawPageCount}
-                </span>
-                <button
-                  type="button"
-                  className="button button-quiet button-sm"
-                  onClick={() => setRawPage(Math.min(rawPageCount - 1, safeRawPage + 1))}
-                  disabled={safeRawPage >= rawPageCount - 1}
-                >
-                  Next
-                </button>
-              </div>
+              <>
+                <p className="muted small">
+                  Showing {formatNumber(rawStart + 1)}–{formatNumber(Math.min(rawStart + pageSize, rawMatches.length))} of {formatNumber(rawMatches.length)}
+                </p>
+                <Pagination
+                  page={safeRawPage}
+                  pageCount={rawPageCount}
+                  onChange={setRawPage}
+                  label="Raw search pages"
+                />
+              </>
             ) : null}
             <p className="muted small">
               Raw search is available for files imported in this session. Saved workspace evidence keeps parsed events only.
@@ -783,6 +875,45 @@ export function EvidenceView({
                 <option value="OPTIONS">OPTIONS</option>
                 <option value="HEAD">HEAD</option>
               </select>
+              <label className="muted small">
+                From{' '}
+                <input
+                  type="datetime-local"
+                  step="1"
+                  value={timeFrom}
+                  onChange={(event) => {
+                    setTimeFrom(event.target.value)
+                    setTimelinePage(0)
+                  }}
+                  aria-label="Timeline from time"
+                />
+              </label>
+              <label className="muted small">
+                To{' '}
+                <input
+                  type="datetime-local"
+                  step="1"
+                  value={timeTo}
+                  onChange={(event) => {
+                    setTimeTo(event.target.value)
+                    setTimelinePage(0)
+                  }}
+                  aria-label="Timeline to time"
+                />
+              </label>
+              {timeFrom || timeTo ? (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    setTimeFrom('')
+                    setTimeTo('')
+                    setTimelinePage(0)
+                  }}
+                >
+                  Clear time
+                </button>
+              ) : null}
               <select
                 value={levelFilter}
                 onChange={(event) => {
@@ -866,28 +997,18 @@ export function EvidenceView({
               </div>
             )}
             {filtered.length > 0 ? (
-              <div className="inline-actions evidence-pagination">
-                <button
-                  type="button"
-                  className="button button-quiet button-sm"
-                  onClick={() => setTimelinePage(Math.max(0, safeTimelinePage - 1))}
-                  disabled={safeTimelinePage === 0}
-                >
-                  Previous
-                </button>
-                <span className="muted small">
-                  {formatNumber(timelineStart + 1)}–{formatNumber(Math.min(timelineStart + pageSize, filtered.length))} of {formatNumber(filtered.length)}
-                  {' · '}page {safeTimelinePage + 1} of {timelinePageCount}
-                </span>
-                <button
-                  type="button"
-                  className="button button-quiet button-sm"
-                  onClick={() => setTimelinePage(Math.min(timelinePageCount - 1, safeTimelinePage + 1))}
-                  disabled={safeTimelinePage >= timelinePageCount - 1}
-                >
-                  Next
-                </button>
-              </div>
+              <>
+                <p className="muted small">
+                  Showing {formatNumber(timelineStart + 1)}–{formatNumber(Math.min(timelineStart + pageSize, filtered.length))} of {formatNumber(filtered.length)}
+                  {timeFrom || timeTo ? ' · rows without timestamps are hidden' : ''}
+                </p>
+                <Pagination
+                  page={safeTimelinePage}
+                  pageCount={timelinePageCount}
+                  onChange={setTimelinePage}
+                  label="Timeline pages"
+                />
+              </>
             ) : null}
           </Card>
         ) : null}

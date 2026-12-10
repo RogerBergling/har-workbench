@@ -2164,7 +2164,23 @@
 
 .evidence-pagination {
   justify-content: space-between;
+  flex-wrap: wrap;
   margin-top: 0.5rem;
+}
+
+.evidence-pagination .button {
+  min-width: 2.1rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.evidence-filters input[type="datetime-local"] {
+  max-width: 190px;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
 }
 
 .evidence-table {

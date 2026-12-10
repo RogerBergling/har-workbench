@@ -1,5 +1,22 @@
 # Upgrading
 
+## To 1.2.11
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. In the Combined timeline, use the numbered pagination: First, Previous,
+   page numbers, Next and Last.
+3. Choose 20, 30 or 50 rows per page, or a larger size up to 5,000. The default
+   is 50 and the choice is remembered.
+4. Use **From** and **To** to restrict the timeline to a time range. **Clear
+   time** removes the range. Rows without timestamps are hidden while a range is
+   active.
+5. No configuration change is required.
+
 ## To 1.2.10
 
 1. Pull/recreate both images:
