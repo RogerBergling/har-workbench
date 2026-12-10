@@ -15,7 +15,19 @@ import { Badge, Card, EmptyPanel, Metric, SectionHeading } from './ui'
 import { Icon } from './Icons'
 import { AiAssistant } from './AiAssistant'
 
-type SourceFilter = 'all' | 'console' | 'onegate' | 'netlog' | 'har'
+type SourceName = 'har' | 'console' | 'onegate' | 'netlog'
+
+const SOURCE_NAMES: SourceName[] = ['har', 'console', 'onegate', 'netlog']
+const SOURCE_LABELS: Record<SourceName, string> = {
+  har: 'HAR',
+  console: 'Console',
+  onegate: 'OneGate',
+  netlog: 'Net-export',
+}
+
+function sourceLabel(source: SourceName): string {
+  return SOURCE_LABELS[source]
+}
 type LevelFilter = 'all' | ConsoleLevel | 'gateway-error' | 'network-error'
 type MethodFilter = 'all' | 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD'
 
@@ -262,7 +274,7 @@ export function EvidenceView({
   const consoleInputRef = useRef<HTMLInputElement>(null)
   const oneGateInputRef = useRef<HTMLInputElement>(null)
   const netlogInputRef = useRef<HTMLInputElement>(null)
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
+  const [selectedSources, setSelectedSources] = useState<SourceName[]>([...SOURCE_NAMES])
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
   const [methodFilter, setMethodFilter] = useState<MethodFilter>('all')
   const [query, setQuery] = useState('')
@@ -277,7 +289,7 @@ export function EvidenceView({
   )
   const filtered = rows.filter(
     (row) =>
-      (sourceFilter === 'all' || row.source === sourceFilter) &&
+      selectedSources.includes(row.source) &&
       matchesLevel(row, levelFilter) &&
       matchesMethod(row, methodFilter) &&
       rowMatches(row, query),
@@ -323,6 +335,23 @@ export function EvidenceView({
     } catch {
       // localStorage can be unavailable; the in-memory value still applies.
     }
+  }
+
+  const toggleSource = (source: SourceName, isolate = false): void => {
+    setTimelinePage(0)
+    setSelectedSources((current) => {
+      if (isolate && current.length === SOURCE_NAMES.length) return [source]
+      if (current.includes(source)) {
+        const next = current.filter((item) => item !== source)
+        return next.length === 0 ? [...SOURCE_NAMES] : next
+      }
+      return [...current, source]
+    })
+  }
+
+  const selectAllSources = (): void => {
+    setSelectedSources([...SOURCE_NAMES])
+    setTimelinePage(0)
   }
   const consoleErrors = evidence?.console.filter((entry) => entry.level === 'error').length ?? 0
   const consoleWarnings = evidence?.console.filter((entry) => entry.level === 'warning').length ?? 0
@@ -713,20 +742,30 @@ export function EvidenceView({
                   aria-label="Search evidence"
                 />
               </label>
-              <select
-                value={sourceFilter}
-                onChange={(event) => {
-                  setSourceFilter(event.target.value as SourceFilter)
-                  setTimelinePage(0)
-                }}
-                aria-label="Evidence source filter"
-              >
-                <option value="all">All sources</option>
-                <option value="har">HAR</option>
-                <option value="console">Browser console</option>
-                <option value="onegate">OneGate</option>
-                <option value="netlog">Chrome net-export</option>
-              </select>
+              <div className="evidence-source-toggles" role="group" aria-label="Evidence source filter">
+                <button
+                  type="button"
+                  className={`button button-sm ${selectedSources.length === SOURCE_NAMES.length ? 'button-primary' : 'button-quiet'}`}
+                  onClick={selectAllSources}
+                  aria-pressed={selectedSources.length === SOURCE_NAMES.length}
+                >
+                  All
+                </button>
+                {SOURCE_NAMES.map((source) => {
+                  const active = selectedSources.includes(source)
+                  return (
+                    <button
+                      type="button"
+                      key={source}
+                      className={`button button-sm ${active ? 'button-primary' : 'button-quiet'}`}
+                      onClick={() => toggleSource(source)}
+                      aria-pressed={active}
+                    >
+                      {sourceLabel(source)}
+                    </button>
+                  )
+                })}
+              </div>
               <select
                 value={methodFilter}
                 onChange={(event) => {
@@ -786,7 +825,19 @@ export function EvidenceView({
                     {timelineRows.map((row) => (
                       <tr key={`${row.source}-${row.id}`}>
                         <td className="mono small evidence-time">{row.timestampLabel ?? formatTime(row.timestampMs)}</td>
-                        <td><Badge tone={row.source === 'onegate' ? 'accent' : row.source === 'har' ? 'good' : 'neutral'}>{row.source === 'console' ? 'console' : row.source === 'onegate' ? 'OneGate' : row.source === 'har' ? 'HAR' : 'net-export'}</Badge></td>
+                        <td>
+                          <button
+                            type="button"
+                            className="evidence-source-button"
+                            onClick={() => toggleSource(row.source, true)}
+                            aria-label={`Show only ${sourceLabel(row.source)}`}
+                            title={`Show only ${sourceLabel(row.source)}`}
+                          >
+                            <Badge tone={row.source === 'onegate' ? 'accent' : row.source === 'har' ? 'good' : 'neutral'}>
+                              {sourceLabel(row.source)}
+                            </Badge>
+                          </button>
+                        </td>
                         <td><Badge tone={row.levelTone}>{row.level}</Badge></td>
                         <td className="evidence-event">
                           <strong>{revealSensitive ? row.title : redactText(row.title, DEFAULT_REDACTION_OPTIONS)}</strong>

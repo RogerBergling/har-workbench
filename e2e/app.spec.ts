@@ -119,6 +119,12 @@ test.describe('HAR Workbench', () => {
     await expect(page.getByText(/page 1 of \d+/)).toBeVisible()
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(page.getByText(/page 2 of \d+/)).toBeVisible()
+    await page.getByRole('button', { name: 'Previous', exact: true }).click()
+    await page.getByRole('button', { name: 'Show only HAR' }).first().click()
+    await expect(page.getByRole('button', { name: 'HAR', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'OneGate', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'OneGate', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Console', exact: true })).toHaveAttribute('aria-pressed', 'false')
     await a11y(page, 'evidence')
   })
 
@@ -136,7 +142,7 @@ test.describe('HAR Workbench', () => {
 
     await page.locator('input[aria-label="Import Chrome net-export log"]').setInputFiles('e2e/fixtures/netlog.json')
     await expect(page.getByText('netlog.json', { exact: true })).toBeVisible()
-    await page.getByLabel('Evidence source filter').selectOption('netlog')
+    await page.getByRole('button', { name: 'Show only Net-export' }).first().click()
     await expect(page.getByText('URL_REQUEST').first()).toBeVisible()
     await a11y(page, 'logs-only evidence')
   })

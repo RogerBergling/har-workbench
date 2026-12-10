@@ -3,6 +3,21 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.10] - 2026-12-10
+
+### Added
+
+- **Clickable source badges** in the Combined timeline. Click a row’s source to
+  isolate it; click another source badge or chip to add it. For example, click
+  HAR and then OneGate to show only those two sources.
+- **Multi-select source filter chips** for HAR, Console, OneGate and Net-export.
+  **All** restores every source.
+
+### Changed
+
+- Replaced the single-select source dropdown with the multi-select chips.
+- Source selection and method/level/search changes reset the timeline to page 1.
+
 ## [1.2.9] - 2026-12-10
 
 ### Added

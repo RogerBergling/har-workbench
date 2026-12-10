@@ -96,7 +96,10 @@ timeline events. This is the main noise reduction. They remain searchable in
 ## Combined timeline and raw search
 
 - The Combined timeline includes HAR requests, console, OneGate and net-export
-  events, with source, method and error filters.
+  events, with multi-select source chips, method and error filters.
+- Click a source badge on a row to isolate that source; click another source chip
+  or badge to add it. For example, HAR + OneGate only. **All** restores every
+  source.
 - Use **Rows per page** to choose 10–5,000 rows. The choice is remembered in
   local storage.
 - **Previous/Next** and the page index move through all matching events; the old

@@ -1,5 +1,20 @@
 # Upgrading
 
+## To 1.2.10
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. In the Combined timeline, click a source badge (HAR, Console, OneGate,
+   Net-export) to isolate it.
+3. Click another source chip or badge to add it. For example, isolate HAR, then
+   add OneGate to show only those two.
+4. **All** restores every source.
+5. No configuration change is required.
+
 ## To 1.2.9
 
 1. Pull/recreate both images:

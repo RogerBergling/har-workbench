@@ -2143,6 +2143,25 @@
   flex: 1 1 260px;
 }
 
+.evidence-source-toggles {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.evidence-source-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.evidence-source-button:hover .badge,
+.evidence-source-button:focus-visible .badge {
+  border-color: var(--accent);
+}
+
 .evidence-pagination {
   justify-content: space-between;
   margin-top: 0.5rem;
