@@ -19,7 +19,10 @@ ENV NODE_ENV=production \
 USER root
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /usr/local/lib/node_modules/npm \
+              /usr/local/lib/node_modules/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 COPY app.mjs auth.mjs config.mjs opencode.mjs prompt.mjs hash-password.mjs ./
 

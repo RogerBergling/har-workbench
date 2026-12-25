@@ -133,6 +133,7 @@ jobs:
         with:
           image-ref: har-workbench:ci
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -143,6 +144,7 @@ jobs:
         with:
           image-ref: har-workbench-ai:ci
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true

@@ -142,6 +142,7 @@ jobs:
         with:
           image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -158,6 +159,7 @@ jobs:
         with:
           image-ref: ${{ env.REGISTRY }}/${{ env.AI_IMAGE_NAME }}@${{ steps.ai-build.outputs.digest }}
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
