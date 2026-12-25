@@ -143,7 +143,7 @@ jobs:
           image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
           format: table
           vuln-type: os,library
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
 
@@ -159,7 +159,7 @@ jobs:
           image-ref: ${{ env.REGISTRY }}/${{ env.AI_IMAGE_NAME }}@${{ steps.ai-build.outputs.digest }}
           format: table
           vuln-type: os,library
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
 
@@ -183,7 +183,7 @@ jobs:
             echo "- AI companion: \`${{ env.REGISTRY }}/${{ env.AI_IMAGE_NAME }}\`"
             echo "- AI digest: \`${{ steps.ai-build.outputs.digest }}\`"
             echo "- Platforms: \`linux/amd64\`, \`linux/arm64\`"
-            echo "- Critical vulnerability scans: passed"
+            echo "- High/critical vulnerability scans: passed"
             echo "- Signatures: cosign keyless"
             echo "- Tags:"
             echo '```'
