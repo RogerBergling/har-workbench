@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6
 
 LABEL org.opencontainers.image.title="HAR Workbench AI companion" \
       org.opencontainers.image.description="Server-side OpenCode companion for HAR Workbench local AI accounts" \
@@ -14,10 +14,12 @@ ENV NODE_ENV=production \
     AI_HOST=0.0.0.0 \
     AI_PORT=8787
 
-# Node's Alpine base can lag the security repository. Patch OS packages while
-# building as root, then drop to the unprivileged node user.
+# Patch Debian packages while building as root, then drop to the
+# unprivileged node user.
 USER root
-RUN apk upgrade --no-cache
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY app.mjs auth.mjs config.mjs opencode.mjs prompt.mjs hash-password.mjs ./
 

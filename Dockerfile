@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ---- Build -----------------------------------------------------------------
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 
 WORKDIR /app
 
@@ -16,7 +16,7 @@ COPY . .
 RUN npm run build
 
 # ---- Runtime ---------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-trixie@sha256:09b0d3eda2aa592d2487f284519419015cab010d7df16cd0fe224b585fc60eb6 AS runtime
 
 LABEL org.opencontainers.image.title="HAR Workbench" \
       org.opencontainers.image.description="Local-first HAR analysis, diagnostics, security review and redaction" \
@@ -28,12 +28,12 @@ LABEL org.opencontainers.image.title="HAR Workbench" \
 ENV TZ=UTC \
     NGINX_ENTRYPOINT_QUIET_LOGS=1
 
-# The pinned Alpine base still ships brotli-libs 1.2.0-r1. Pull the security
-# fix (CVE-2026-111497) from the Alpine 3.24 repository until the base digest is
-# refreshed upstream. The image defaults to UID 101, so patch as root and drop
+# The image defaults to UID 101, so patch Debian packages as root and drop
 # privileges again below.
 USER root
-RUN apk upgrade --no-cache brotli-libs
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
@@ -43,6 +43,6 @@ USER 101:101
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget -q -O - http://127.0.0.1:8080/healthz | grep -q ok || exit 1
+  CMD curl -fsS http://127.0.0.1:8080/healthz | grep -q ok || exit 1
 
 STOPSIGNAL SIGQUIT
