@@ -3,6 +3,36 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-30
+
+### Added
+
+- **Identity / SSO diagnostics** tab for SAML 2.0, OpenID Connect and OAuth 2
+  flows found in a HAR.
+- SAML decoding for HTTP-Redirect (base64 + raw/zlib DEFLATE) and HTTP-POST
+  (base64) `AuthnRequest`, `Response`, `LogoutRequest` and `LogoutResponse`
+  messages, including issuer, destination, ACS URL, InResponseTo, RelayState,
+  status, NameID, SessionIndex, AuthnContext, Conditions, AudienceRestriction,
+  SubjectConfirmation, attributes, signature presence and EncryptedAssertion.
+- OIDC/OAuth 2 decoding for discovery documents, authorization requests and
+  responses, token exchanges, UserInfo, JWKS and logout; PKCE, state, nonce,
+  client_id, redirect_uri, response_type, scope, errors, token presence and JWT
+  ID token claims.
+- Flow grouping by SAML request ID/InResponseTo/RelayState/time and OIDC
+  state/nonce/code/client_id/time.
+- Deterministic identity diagnostics for SAML status, audiences, conditions,
+  recipients, signatures, RelayState and InResponseTo; OIDC state/nonce, PKCE,
+  redirect URI, token errors, ID token alg/claims/audience/issuer/nonce/expiry and
+  UserInfo mismatches.
+- Plain-language decoded message cards, protocol filters and request links.
+- Safe local XML parser that rejects DOCTYPE/entity expansion.
+
+### Changed
+
+- Added Identity to the workspace navigation and lazy-loaded its analysis chunk.
+- README includes Identity screenshots; `docs/IDENTITY.md` documents supported
+  messages, diagnostics, correctness caveats and capture tips.
+
 ## [1.2.16] - 2026-12-10
 
 ### Added

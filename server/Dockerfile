@@ -5,7 +5,7 @@ FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd
 LABEL org.opencontainers.image.title="HAR Workbench AI companion" \
       org.opencontainers.image.description="Server-side OpenCode companion for HAR Workbench local AI accounts" \
       org.opencontainers.image.source="https://github.com/RogerBergling/har-workbench" \
-      org.opencontainers.image.version="1.2.16" \
+      org.opencontainers.image.version="1.3.0" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.vendor="Roger Bergling"
 

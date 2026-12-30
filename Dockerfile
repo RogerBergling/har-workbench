@@ -21,7 +21,7 @@ FROM nginxinc/nginx-unprivileged:1.31-trixie@sha256:09b0d3eda2aa592d2487f2845194
 LABEL org.opencontainers.image.title="HAR Workbench" \
       org.opencontainers.image.description="Local-first HAR analysis, diagnostics, security review and redaction" \
       org.opencontainers.image.source="https://github.com/RogerBergling/har-workbench" \
-      org.opencontainers.image.version="1.2.16" \
+      org.opencontainers.image.version="1.3.0" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.vendor="Roger Bergling"
 

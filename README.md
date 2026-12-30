@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.2.16** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.3.0** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -35,9 +35,13 @@ mocked local `/api` responses, not a real OpenCode key or request.
 | --- | --- |
 | ![Request drawer with summary, security findings and workspace note](docs/screenshots/request-detail.png) | ![Evidence view correlating console and OneGate messages with explanations](docs/screenshots/evidence.png) |
 
-| AI assist: local account, model picker, consent and preview |
+| AI assist: local account, model picker, consent and preview | Identity / SSO flow diagnostics |
+| --- | --- |
+| ![AI assist panel with DeepSeek model, local account, consent checkboxes and a mocked answer](docs/screenshots/ai-assist.png) | ![Identity view with SAML and OIDC flow diagnostics, decoded messages and request links](docs/screenshots/identity.png) |
+
+| Decoded SAML, OIDC and JWT messages |
 | --- |
-| ![AI assist panel with DeepSeek model, local account, consent checkboxes and a mocked answer](docs/screenshots/ai-assist.png) |
+| ![Decoded identity messages with SAML fields, OIDC discovery metadata, ID token claims and plain-language explanations](docs/screenshots/identity-messages.png) |
 
 The evidence screenshot shows the cross-source workflow: import a browser
 console `.log` and OneGate debug `.log` beside the HAR, then inspect linked
@@ -47,6 +51,11 @@ The AI screenshot shows the optional server-side companion: one local AI
 account, selectable OpenCode GO model, session opt-in, per-question evidence
 consent, a separate raw-log checkbox and the exact payload preview. See
 [docs/AI_ASSIST.md](docs/AI_ASSIST.md).
+
+The identity screenshots use a synthetic HAR with a SAML Redirect request, a
+SAML POST response and an OIDC authorization-code + PKCE flow. See
+[docs/IDENTITY.md](docs/IDENTITY.md) for SAML/OIDC coverage, diagnostics and
+limitations.
 
 ## Why this exists
 
@@ -165,6 +174,35 @@ HAR Workbench is opinionated:
 - Compression encodings and savings opportunity.
 - Domain/page tables with transfer, decoded bytes, average, p95 and errors.
 - 40-bucket throughput/error timeline.
+
+### Identity and SSO
+
+- **SAML 2.0 decoding**: `AuthnRequest`, `Response`, `LogoutRequest` and
+  `LogoutResponse` from HTTP-Redirect (base64 + raw/zlib DEFLATE) and HTTP-POST
+  (base64) bindings.
+- **SAML field extraction**: issuer, destination, ACS URL, binding, request ID,
+  InResponseTo, RelayState, Status/SubStatus, NameID and format, SessionIndex,
+  AuthnContext, Conditions, AudienceRestriction, SubjectConfirmation,
+  attributes, XML signature presence and EncryptedAssertion.
+- **OpenID Connect / OAuth 2 decoding**: authorization requests and responses,
+  token exchanges, UserInfo, discovery documents, JWKS and logout; client_id,
+  redirect_uri, response_type, scope, state, nonce, PKCE, grant_type, errors,
+  token presence and expiry.
+- **JWT claim inspection**: header alg/kid, iss, sub, aud, exp, iat, nonce, azp,
+  at_hash, acr, amr and signature-segment presence; no cryptographic verification.
+- **Flow grouping**: pair SAML requests/responses by request ID, InResponseTo and
+  RelayState; pair OIDC authorization, callback, token and UserInfo by state,
+  nonce, code, client_id and time.
+- **Deterministic diagnostics**: SAML status/audience/conditions/recipient/
+  signature/RelayState issues and OIDC state/nonce/PKCE/redirect_uri/token/
+  ID-token claim/UserInfo issues, each with why it matters and what to check next.
+- **Plain-language decoding**: every decoded message includes an explanation of
+  the binding, entity roles, status, subject/session fields, claims and security
+  caveats. See [docs/IDENTITY.md](docs/IDENTITY.md).
+- **Safety**: XML, signatures and JWT claims are decoded locally. Signatures and
+  certificate chains are **not** cryptographically verified in the browser;
+  encrypted assertions and JWE tokens are not decrypted. Raw XML, attributes,
+  state/nonce/code and ID token values are masked until **Reveal secrets** is on.
 
 ### Security review
 

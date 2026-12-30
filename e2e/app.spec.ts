@@ -23,7 +23,7 @@ test.describe('HAR Workbench', () => {
     await expect(page.locator('.metric-grid')).toBeVisible()
     await a11y(page, 'overview')
 
-    for (const tab of ['Requests', 'Waterfall', 'Critical path', 'Diagnostics', 'Security', 'Simulators', 'Protocols', 'Statistics', 'Workspace', 'Compare']) {
+    for (const tab of ['Requests', 'Waterfall', 'Critical path', 'Diagnostics', 'Security', 'Simulators', 'Protocols', 'Identity', 'Statistics', 'Workspace', 'Compare']) {
       await page.getByRole('button', { name: tab, exact: true }).click()
       await expect(page.locator('#main-content h1')).toBeVisible()
       await a11y(page, tab)
@@ -161,6 +161,23 @@ test.describe('HAR Workbench', () => {
     await page.getByRole('button', { name: 'Show only Net-export' }).first().click()
     await expect(page.getByText('URL_REQUEST').first()).toBeVisible()
     await a11y(page, 'logs-only evidence')
+  })
+
+  test('decodes SAML and OIDC flows in the identity view', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('input[aria-label="Open HAR, JSON or ZIP capture"]').first().setInputFiles('e2e/fixtures/sso-flow.har')
+    await expect(page.locator('.capture-title')).toContainText('sso-flow.har')
+    await page.getByRole('button', { name: 'Identity', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Identity', exact: true })).toBeVisible()
+    await expect(page.getByText(/SAML SSO/).first()).toBeVisible()
+    await expect(page.getByText(/OIDC authorization code flow/).first()).toBeVisible()
+    await expect(page.getByText('Decoded identity messages', { exact: true })).toBeVisible()
+    await expect(page.getByText(/AuthnRequest/).first()).toBeVisible()
+    await expect(page.getByText(/ID token/).first()).toBeVisible()
+    await page.getByRole('button', { name: 'OIDC', exact: true }).click()
+    await expect(page.locator('.identity-flow').filter({ hasText: 'SAML SSO' })).toHaveCount(0)
+    await expect(page.locator('.identity-flow').filter({ hasText: 'OIDC authorization code flow' }).first()).toBeVisible()
+    await a11y(page, 'identity')
   })
 
   test('requires explicit AI consent and local login before asking', async ({ page }) => {

@@ -103,6 +103,10 @@ try {
     'OpenAPI should match the demo session request',
   )
 
+  // Lazy identity chunk under CSP.
+  await page.getByRole('button', { name: 'Identity', exact: true }).click()
+  await page.getByRole('heading', { name: 'Identity', exact: true }).waitFor()
+
   // Export worker download under CSP.
   await page.getByRole('button', { name: 'Safe export', exact: true }).click()
   await page.waitForSelector('.modal-panel')
@@ -118,7 +122,7 @@ try {
 
   assert.deepEqual(errors, [], `browser errors under CSP:\n${errors.join('\n')}`)
   console.log(
-    'CSP smoke passed: worker analysis, export preview/download, and lazy proto/GraphQL/OpenAPI chunks',
+    'CSP smoke passed: worker analysis, export preview/download, and lazy proto/GraphQL/OpenAPI/identity chunks',
   )
 } finally {
   await browser?.close()

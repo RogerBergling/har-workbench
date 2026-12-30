@@ -24,7 +24,8 @@ File input / drag-drop
         ▼
 [ Main thread: React views ]
   overview, requests, waterfall, critical path, diagnostics,
-  security, simulators, protocols, statistics, evidence, workspace, compare
+  security, simulators, protocols, identity, statistics, evidence,
+  workspace, compare
         │ export request
         ▼
 [ Worker: workers/export.worker.ts ]

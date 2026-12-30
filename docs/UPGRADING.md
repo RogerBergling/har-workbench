@@ -1,5 +1,20 @@
 # Upgrading
 
+## To 1.3.0
+
+1. Pull/recreate both images:
+   ```bash
+   docker compose pull
+   docker compose up -d --force-recreate
+   ```
+   For a local source build, use `docker compose up -d --build`.
+2. Open the new **Identity** tab after loading a HAR with SAML or OIDC traffic.
+3. Use the protocol filters, flow diagnostics and decoded message cards. Expand
+   **Decoded SAML XML** or enable **Reveal secrets** when you need raw values.
+4. Signatures, certificates and encrypted assertions are decoded but not
+   verified/decrypted in the browser; validate them at your SP/gateway/IdP.
+5. No configuration change is required.
+
 ## To 1.2.16
 
 1. Pull/recreate both images:

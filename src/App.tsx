@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHarWorkspace } from './hooks/useHarWorkspace'
 import { useTheme } from './hooks/useTheme'
 import { useAccessibleScrollRegions } from './hooks/useAccessibleScrollRegions'
@@ -58,11 +58,16 @@ const TAB_ICONS: Record<TabId, IconName> = {
   security: 'shield',
   simulators: 'sliders',
   protocols: 'terminal',
+  identity: 'shield',
   statistics: 'chart',
   evidence: 'file',
   workspace: 'book',
   compare: 'layers',
 }
+
+const IdentityView = lazy(() =>
+  import('./components/IdentityView').then((module) => ({ default: module.IdentityView })),
+)
 
 const LOGS_ONLY_FILE = 'logs-only.har'
 function createLogsOnlyDocument(): HarDocument {
@@ -71,7 +76,7 @@ function createLogsOnlyDocument(): HarDocument {
     fileSize: 0,
     importedAt: new Date().toISOString(),
     logVersion: '1.2',
-    creator: { name: 'HAR Workbench logs-only', version: '1.2.16' },
+    creator: { name: 'HAR Workbench logs-only', version: '1.3.0' },
     browser: null,
     primaryOrigin: null,
     primaryDomain: null,
@@ -518,6 +523,16 @@ export default function App(): React.ReactElement {
                 onClearSchema={clearSchema}
               />
             ) : null}
+            {tab === 'identity' ? (
+              <Suspense fallback={<div className="view-stack"><p className="muted">Loading identity diagnostics…</p></div>}>
+                <IdentityView
+                  key={document.importedAt}
+                  document={document}
+                  onOpenEntry={setSelectedEntryId}
+                  revealSensitive={revealSensitive}
+                />
+              </Suspense>
+            ) : null}
             {tab === 'statistics' ? (
               <StatisticsView analysis={analysis} onExport={() => setExportOpen(true)} />
             ) : null}
@@ -572,7 +587,7 @@ export default function App(): React.ReactElement {
         <footer className="app-footer">
           <span><Icon name="lock" size={13} /> Parsed and analyzed locally in this tab.</span>
           <span>Findings are heuristics · verify against server telemetry before changing production.</span>
-          <span className="mono">v1.2.16</span>
+          <span className="mono">v1.3.0</span>
         </footer>
       ) : null}
 
