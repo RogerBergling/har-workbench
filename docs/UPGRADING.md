@@ -1,5 +1,22 @@
 # Upgrading
 
+## To 1.3.1
+
+1. Add or change the build-time limits in `.env`:
+   ```dotenv
+   VITE_HAR_MAX_FILE_MB=4096
+   VITE_HAR_MAX_ARCHIVE_MB=2048
+   VITE_HAR_MAX_ENTRIES=1000000
+   ```
+2. Rebuild the static image so Vite bakes the limits into the bundle:
+   ```bash
+   docker compose up -d --build har-workbench
+   ```
+   `docker compose pull` alone cannot change them; they are compile-time values.
+3. Browser memory, CPU and device RAM still apply even when the configured limit
+   is higher.
+4. No AI companion change is required.
+
 ## To 1.3.0
 
 1. Pull/recreate both images:

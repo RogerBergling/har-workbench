@@ -118,7 +118,7 @@ async function extractEntry(blob: Blob, entry: ZipEntry): Promise<Blob> {
         .pipeThrough(new DecompressionStream('deflate-raw'))
       const output = await new Response(inflated).blob()
       if (output.size > MAX_FILE_BYTES) {
-        throw new ZipError('The decompressed HAR entry exceeds the 2 GiB streaming limit.')
+        throw new ZipError(`The decompressed HAR entry exceeds the ${(MAX_FILE_BYTES / (1024 * 1024 * 1024)).toFixed(1)} GiB streaming limit.`)
       }
       return output
     } catch (error) {

@@ -6,8 +6,14 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 WORKDIR /app
 
 ARG VITE_EVIDENCE_MAX_ONEGATE_ENTRIES=10000
+ARG VITE_HAR_MAX_FILE_MB=2048
+ARG VITE_HAR_MAX_ARCHIVE_MB=1024
+ARG VITE_HAR_MAX_ENTRIES=500000
 ENV CI=true \
-    VITE_EVIDENCE_MAX_ONEGATE_ENTRIES=${VITE_EVIDENCE_MAX_ONEGATE_ENTRIES}
+    VITE_EVIDENCE_MAX_ONEGATE_ENTRIES=${VITE_EVIDENCE_MAX_ONEGATE_ENTRIES} \
+    VITE_HAR_MAX_FILE_MB=${VITE_HAR_MAX_FILE_MB} \
+    VITE_HAR_MAX_ARCHIVE_MB=${VITE_HAR_MAX_ARCHIVE_MB} \
+    VITE_HAR_MAX_ENTRIES=${VITE_HAR_MAX_ENTRIES}
 
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -21,7 +27,7 @@ FROM nginxinc/nginx-unprivileged:1.31-trixie@sha256:09b0d3eda2aa592d2487f2845194
 LABEL org.opencontainers.image.title="HAR Workbench" \
       org.opencontainers.image.description="Local-first HAR analysis, diagnostics, security review and redaction" \
       org.opencontainers.image.source="https://github.com/RogerBergling/har-workbench" \
-      org.opencontainers.image.version="1.3.0" \
+      org.opencontainers.image.version="1.3.1" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.vendor="Roger Bergling"
 

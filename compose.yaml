@@ -21,6 +21,9 @@ services:
       context: .
       args:
         VITE_EVIDENCE_MAX_ONEGATE_ENTRIES: ${VITE_EVIDENCE_MAX_ONEGATE_ENTRIES:-10000}
+        VITE_HAR_MAX_FILE_MB: ${VITE_HAR_MAX_FILE_MB:-2048}
+        VITE_HAR_MAX_ARCHIVE_MB: ${VITE_HAR_MAX_ARCHIVE_MB:-1024}
+        VITE_HAR_MAX_ENTRIES: ${VITE_HAR_MAX_ENTRIES:-500000}
     container_name: har-workbench
     restart: unless-stopped
     ports:

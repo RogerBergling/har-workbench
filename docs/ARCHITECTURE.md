@@ -200,9 +200,9 @@ UI keeps the distinction between observed evidence, hypothesis and next step.
 
 ## Parsing limits
 
-- File: 2 GiB (large files use the streaming entry parser).
-- ZIP archive: 1 GiB compressed; selected `.har`/`.json` entry is streamed after extraction.
-- Entries: 500,000.
+- File: default 2 GiB, configurable with `VITE_HAR_MAX_FILE_MB` (large files use the streaming entry parser).
+- ZIP archive: default 1 GiB compressed, configurable with `VITE_HAR_MAX_ARCHIVE_MB`; selected `.har`/`.json` entry is streamed after extraction.
+- Entries: default 500,000, configurable with `VITE_HAR_MAX_ENTRIES`.
 - Secret scan: 1 MB per body.
 - Preview: 2 MB per body in the drawer.
 - Waterfall: 400 DOM rows; use filters for larger captures.

@@ -47,6 +47,9 @@ keys. The AI companion is optional and disabled by default; see
 | `HAR_WORKBENCH_BIND` | `127.0.0.1` | host bind address |
 | `HAR_WORKBENCH_PORT` | `8080` | host port |
 | `VITE_EVIDENCE_MAX_ONEGATE_ENTRIES` | `10000` | build-time OneGate request-block import cap; rebuild the static image after changing |
+| `VITE_HAR_MAX_FILE_MB` | `2048` | build-time max HAR file size in MiB; rebuild the static image after changing |
+| `VITE_HAR_MAX_ARCHIVE_MB` | `1024` | build-time max ZIP archive size in MiB; rebuild the static image after changing |
+| `VITE_HAR_MAX_ENTRIES` | `500000` | build-time max HAR request entries; rebuild the static image after changing |
 | `AI_ENABLED` | `false` | enable the local AI function |
 | `AI_LOCAL_USER` | empty | local AI account username |
 | `AI_LOCAL_PASSWORD_HASH` | empty | scrypt password hash from `server/hash-password.mjs` |
@@ -59,9 +62,9 @@ keys. The AI companion is optional and disabled by default; see
 | `OPENCODE_DEFAULT_MODEL` | `deepseek-v4.1-flash` | default model |
 
 There are no application secrets in the static image. No `VITE_*` variable is
-required at runtime. `VITE_EVIDENCE_MAX_ONEGATE_ENTRIES` is optional and baked
-into the static bundle at build time. Anything prefixed `VITE_` is embedded in
-the public bundle; never put credentials in it.
+required at runtime. `VITE_EVIDENCE_MAX_ONEGATE_ENTRIES` and the `VITE_HAR_MAX_*`
+limits are optional and baked into the static bundle at build time. Anything
+prefixed `VITE_` is embedded in the public bundle; never put credentials in it.
 
 The optional AI companion reads `AI_*` and `OPENCODE_*` variables from `.env`
 through Compose. Never expose those values to the browser or bake them into the

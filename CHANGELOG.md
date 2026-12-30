@@ -3,6 +3,16 @@
 All notable changes to HAR Workbench are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-30
+
+### Added
+
+- Configurable build-time HAR limits: `VITE_HAR_MAX_FILE_MB` (default 2048),
+  `VITE_HAR_MAX_ARCHIVE_MB` (default 1024) and `VITE_HAR_MAX_ENTRIES` (default
+  500000). They are wired through Docker/Compose build args and documented in
+  `.env.example` and `docs/DEPLOYMENT.md`.
+- ZIP extraction error text now reports the configured streaming limit.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added

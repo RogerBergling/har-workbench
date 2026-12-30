@@ -370,7 +370,13 @@ export interface ParseProgress {
   percent: number
 }
 
+function envPositiveNumber(name: string, fallback: number, max: number): number {
+  const raw = (import.meta.env as Record<string, unknown>)[name]
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) && parsed > 0 ? Math.min(max, Math.floor(parsed)) : fallback
+}
+
 export const STREAMING_THRESHOLD_BYTES = 32 * 1024 * 1024
-export const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024
-export const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024
-export const MAX_ENTRIES = 500_000
+export const MAX_FILE_BYTES = envPositiveNumber('VITE_HAR_MAX_FILE_MB', 2048, 32_768) * 1024 * 1024
+export const MAX_ARCHIVE_BYTES = envPositiveNumber('VITE_HAR_MAX_ARCHIVE_MB', 1024, 32_768) * 1024 * 1024
+export const MAX_ENTRIES = envPositiveNumber('VITE_HAR_MAX_ENTRIES', 500_000, 2_000_000)

@@ -1,7 +1,7 @@
 # HAR Workbench
 
 **A local-first forensics bench for HTTP Archive (HAR) captures.**
-**Version 1.3.0** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
+**Version 1.3.1** · [changelog](CHANGELOG.md) · [upgrade notes](docs/UPGRADING.md)
 
 [![CI](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml/badge.svg)](https://github.com/RogerBergling/har-workbench/actions/workflows/codeql.yml)
@@ -84,8 +84,10 @@ HAR Workbench is opinionated:
 
 - Drag-and-drop `.har`, `.json` and ZIP archives with progress, friendly parse
   failures and a synthetic demo capture.
-- Streaming Web Worker parser for large captures (up to 2 GiB / 500k entries),
-  plus store/deflate ZIP extraction entirely in the tab.
+- Streaming Web Worker parser for large captures (default 2 GiB / 500k entries;
+  configurable at build time via `VITE_HAR_MAX_FILE_MB`,
+  `VITE_HAR_MAX_ARCHIVE_MB`, `VITE_HAR_MAX_ENTRIES`), plus store/deflate ZIP
+  extraction entirely in the tab.
 - HAR 1.2 normalization with common Chrome extensions (`_resourceType`,
   `_transferSize`, `_fromCache`, `_initiator`, `_priority`, `_webSocketMessages`).
 - Page-aware first/third-party classification using an eTLD+1 heuristic.
@@ -489,8 +491,10 @@ Thresholds and the scoring formula are documented in
 
 ## Limitations
 
-- Browser-only safety limits: 2 GiB streamed HAR, 1 GiB ZIP archive, 500,000
-  entries.
+- Browser-only safety limits: default 2 GiB streamed HAR, 1 GiB ZIP archive,
+  500,000 entries. Raise them with `VITE_HAR_MAX_FILE_MB`,
+  `VITE_HAR_MAX_ARCHIVE_MB` and `VITE_HAR_MAX_ENTRIES` and rebuild the static
+  image; browser memory still applies.
 - Binary response content is not executed; captured binary payloads can show a
   bounded hex/ASCII preview.
 - Secret/PII detection is pattern-based and capped at a 1 MB scan window per
