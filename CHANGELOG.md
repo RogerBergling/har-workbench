@@ -13,6 +13,12 @@ All notable changes to HAR Workbench are documented here. This project follows
   `.env.example` and `docs/DEPLOYMENT.md`.
 - ZIP extraction error text now reports the configured streaming limit.
 
+### Fixed
+
+- `compose.yaml` static-app healthcheck now uses `curl` instead of `wget`,
+  matching the Debian nginx base image. The app was serving correctly while
+  Docker reported the container unhealthy because `wget` is not installed.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added
